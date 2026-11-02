@@ -27,9 +27,45 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Widget Provider -->
+        <receiver
+            android:name=".widget.PrayerWidgetProvider"
+            android:label="@string/widget_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/prayer_widget_info" />
+        </receiver>
+
+        <!-- Alarm Broadcast Receiver -->
+        <receiver
+            android:name=".widget.PrayerAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.muslimtechnician.muajjin.ACTION_PRAYER_WIDGET_UPDATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Boot & Time-Change Receiver -->
+        <receiver
+            android:name=".widget.DeviceBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Permissions -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!-- Location Permissions -->
     <!-- NOTE: ACCESS_BACKGROUND_LOCATION is NOT needed - location is only requested
