@@ -1,0 +1,118 @@
+import { useEffect, useRef } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App } from '@capacitor/app';
+import { useApp } from '@/contexts/app-context';
+import { useTranslation } from '@/contexts/translation-context';
+import { calculatePrayerTimesLocally } from '@/services/prayer-times-local';
+import { calculateHijriDate } from '@/utils/hijri-utils';
+import { getWidgetLabels, buildSalats, buildTomorrowFajr } from '@/utils/widget-labels';
+import { formatTime, adjustTime } from '@/utils/time-utils';
+import { WidgetBridge } from '@/plugins/widget-bridge';
+
+export function useWidgetSync() {
+  const { settings } = useApp();
+  const { t, getSalatName, activeTranslation } = useTranslation();
+  const lastSyncPayloadRef = useRef<string>('');
+
+  useEffect(() => {
+    // Only execute on native Android platforms
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+      return;
+    }
+
+    const syncToWidget = async () => {
+      try {
+        const today = new Date();
+        const rawTimes = calculatePrayerTimesLocally(today, settings);
+
+        // Calculate Hijri date
+        const hijri = calculateHijriDate(
+          today,
+          settings.hijriAdjustment,
+          rawTimes.Maghrib,
+          settings.hijriDateChangeAtMaghrib,
+        );
+
+        const hijriStr = `${hijri.day} ${hijri.month.en} ${hijri.year}`;
+
+        // Calculate Suhoor & Iftar times
+        const suhoorTime = adjustTime(rawTimes.Fajr, settings.suhoorAdjustment || 0);
+        const iftarTime = adjustTime(rawTimes.Maghrib, settings.iftarAdjustment || 0);
+
+        // Format helpers
+        const fmt = (t?: string) => (t ? formatTime(t, settings.timeFormat) : '--:--');
+
+        // Raw per-salat periods; the native side derives current/next by clock
+        const salats = buildSalats(rawTimes, settings.jamaahTimes, getSalatName, fmt);
+        const tomorrowFajr = buildTomorrowFajr(rawTimes, getSalatName, fmt);
+        const labels = getWidgetLabels(t);
+
+        // Compute transition timestamps for AlarmManager
+        const transitionTimestamps: number[] = [];
+        const timesToTrack = [
+          rawTimes.Fajr,
+          rawTimes.Shuruq,
+          rawTimes.Dhuhr,
+          rawTimes.Asr,
+          rawTimes.Ghurub,
+          rawTimes.Maghrib,
+          rawTimes.Isha,
+        ];
+
+        timesToTrack.forEach((timeStr) => {
+          const [h, m] = timeStr.split(':').map(Number);
+          const tDate = new Date(today);
+          tDate.setHours(h, m, 0, 0);
+          transitionTimestamps.push(tDate.getTime());
+        });
+
+        // Add tomorrow's Fajr
+        const tomorrowFajrDate = new Date(today);
+        tomorrowFajrDate.setDate(tomorrowFajrDate.getDate() + 1);
+        const [fH, fM] = rawTimes.Fajr.split(':').map(Number);
+        tomorrowFajrDate.setHours(fH, fM, 0, 0);
+        transitionTimestamps.push(tomorrowFajrDate.getTime());
+
+        // Sort ascending
+        transitionTimestamps.sort((a, b) => a - b);
+
+        const payload = {
+          city: settings.city || '',
+          hijriDate: hijriStr,
+          suhoor: `${labels.suhoor} ${fmt(suhoorTime)}`,
+          iftar: `${labels.iftar} ${fmt(iftarTime)}`,
+          labels,
+          salats,
+          tomorrowFajr,
+          transitionTimestamps,
+        };
+
+        const serialized = JSON.stringify(payload);
+        if (serialized !== lastSyncPayloadRef.current) {
+          lastSyncPayloadRef.current = serialized;
+          await WidgetBridge.updateWidgetData({ data: serialized });
+        }
+      } catch (err) {
+        console.error('Failed to sync widget data:', err);
+      }
+    };
+
+    syncToWidget();
+
+    // Re-sync when the app returns to the foreground (settings/language may
+    // have changed, and the day may have rolled over while backgrounded).
+    let resumeHandle: import('@capacitor/app').PluginListenerHandle | undefined;
+    App.addListener('appStateChange', (state) => {
+      if (state.isActive) {
+        void syncToWidget();
+      }
+    }).then((handle) => {
+      resumeHandle = handle;
+    });
+
+    return () => {
+      void resumeHandle?.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- activeTranslation?.id covers t/getSalatName identity
+  }, [settings, activeTranslation?.id]);
+}
