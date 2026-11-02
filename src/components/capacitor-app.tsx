@@ -4,8 +4,10 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { EdgeToEdge } from '@capawesome/capacitor-android-edge-to-edge-support';
 import { useTheme } from 'next-themes';
 import { useEffect, useRef } from 'react';
+import { useWidgetSync } from '@/hooks/use-widget-sync';
 
 export function CapacitorApp({ children }: { children: React.ReactNode }) {
+  useWidgetSync();
   const isInitializedRef = useRef(false);
   const { theme, resolvedTheme } = useTheme();
 

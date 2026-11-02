@@ -111,6 +111,14 @@ export interface TranslationStrings {
     shuruq: string;
     ghurub: string;
   };
+  widget: {
+    suhoor: string;
+    iftar: string;
+    current: string;
+    next: string;
+    between: string;
+    waiting: string;
+  };
   calculationMethods: {
     muslimWorldLeague: string;
     egyptian: string;

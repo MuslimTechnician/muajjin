@@ -332,6 +332,14 @@
       "builtWithDesc": "Adhan সালাত টাইমস লাইব্রেরি • উম্মুল কুরা ক্যালেন্ডার • React • TypeScript",
       "madeWithLove": "মুসলিম উম্মাহর জন্য ❤️ দিয়ে তৈরি",
       "credits": "মুসলিম টেকনিশিয়ান কর্তৃক"
+    },
+    "widget": {
+      "suhoor": "সাহরি",
+      "iftar": "ইফতার",
+      "current": "বর্তমান",
+      "next": "পরবর্তী",
+      "between": "মাঝে",
+      "waiting": "অপেক্ষা"
     }
   }
 }

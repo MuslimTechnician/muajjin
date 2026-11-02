@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand Primary Teal (App Parity: hsl(162, 47%, 40%)) -->
+    <color name="widget_primary">#369E7D</color>
+    <color name="widget_primary_alpha10">#1A369E7D</color>
+    <color name="widget_primary_alpha20">#33369E7D</color>
+
+    <!-- Light Mode Surface & Backgrounds -->
+    <color name="widget_bg">#F8FAFC</color>
+    <color name="widget_card_bg">#FFFFFF</color>
+    <color name="widget_border">#E2E8F0</color>
+
+    <!-- Text Colors -->
+    <color name="widget_text_primary">#0F172A</color>
+    <color name="widget_text_secondary">#64748B</color>
+    <color name="widget_text_muted">#94A3B8</color>
+</resources>

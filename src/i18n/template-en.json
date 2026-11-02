@@ -332,6 +332,14 @@
       "builtWithDesc": "Adhan Salat Times Library • Umm al-Qura Calendar • React • TypeScript",
       "madeWithLove": "Made with ❤️ for Muslim Ummah",
       "credits": "By Muslim Technician"
+    },
+    "widget": {
+      "suhoor": "Suhoor",
+      "iftar": "Iftar",
+      "current": "Current",
+      "next": "Next",
+      "between": "Between",
+      "waiting": "Waiting"
     }
   }
 }

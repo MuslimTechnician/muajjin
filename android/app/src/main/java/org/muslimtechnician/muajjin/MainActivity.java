@@ -6,9 +6,12 @@ import android.webkit.WebView;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 
+import org.muslimtechnician.muajjin.plugins.WidgetBridgePlugin;
+
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(WidgetBridgePlugin.class);
         super.onCreate(savedInstanceState);
 
         // Edge-to-edge and status bar colors handled by @capawesome/capacitor-android-edge-to-edge-support plugin
