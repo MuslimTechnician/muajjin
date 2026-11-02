@@ -76,4 +76,18 @@ public class PrayerAlarmScheduler {
             Log.e(TAG, "Error scheduling prayer alarm", e);
         }
     }
+
+    /** Cancels the pending transition alarm (last widget removed). */
+    public static void cancel(Context context) {
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager == null) return;
+        Intent intent = new Intent(context, PrayerAlarmReceiver.class);
+        intent.setAction(ACTION_PRAYER_WIDGET_UPDATE);
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(context, 1001, intent,
+                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+        if (pendingIntent != null) {
+            alarmManager.cancel(pendingIntent);
+            Log.d(TAG, "Prayer widget update alarm cancelled");
+        }
+    }
 }
