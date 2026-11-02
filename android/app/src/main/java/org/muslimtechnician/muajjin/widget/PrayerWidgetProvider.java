@@ -32,6 +32,13 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
     }
 
+    @Override
+    public void onDisabled(Context context) {
+        super.onDisabled(context);
+        // Last widget removed: stop waking the device for transitions.
+        PrayerAlarmScheduler.cancel(context);
+    }
+
     public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         try {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_prayer_times);

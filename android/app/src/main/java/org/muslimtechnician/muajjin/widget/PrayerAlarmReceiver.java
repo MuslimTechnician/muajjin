@@ -13,10 +13,14 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
         ComponentName widgetComponent = new ComponentName(context, PrayerWidgetProvider.class);
         int[] widgetIds = manager.getAppWidgetIds(widgetComponent);
 
-        if (widgetIds != null && widgetIds.length > 0) {
-            for (int widgetId : widgetIds) {
-                PrayerWidgetProvider.updateAppWidget(context, manager, widgetId);
-            }
+        if (widgetIds == null || widgetIds.length == 0) {
+            // No widgets left: stop the alarm chain.
+            PrayerAlarmScheduler.cancel(context);
+            return;
+        }
+
+        for (int widgetId : widgetIds) {
+            PrayerWidgetProvider.updateAppWidget(context, manager, widgetId);
         }
 
         // Reschedule the subsequent alarm

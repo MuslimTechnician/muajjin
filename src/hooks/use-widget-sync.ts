@@ -89,8 +89,10 @@ export function useWidgetSync() {
 
         const serialized = JSON.stringify(payload);
         if (serialized !== lastSyncPayloadRef.current) {
-          lastSyncPayloadRef.current = serialized;
+          // Mark pushed only after the native write succeeds, so a failed
+          // write is retried on the next trigger with the same payload.
           await WidgetBridge.updateWidgetData({ data: serialized });
+          lastSyncPayloadRef.current = serialized;
         }
       } catch (err) {
         console.error('Failed to sync widget data:', err);
@@ -101,16 +103,23 @@ export function useWidgetSync() {
 
     // Re-sync when the app returns to the foreground (settings/language may
     // have changed, and the day may have rolled over while backgrounded).
+    let disposed = false;
     let resumeHandle: import('@capacitor/app').PluginListenerHandle | undefined;
     App.addListener('appStateChange', (state) => {
       if (state.isActive) {
         void syncToWidget();
       }
     }).then((handle) => {
+      if (disposed) {
+        // Effect already cleaned up while the listener promise was in flight.
+        void handle.remove();
+        return;
+      }
       resumeHandle = handle;
     });
 
     return () => {
+      disposed = true;
       void resumeHandle?.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- activeTranslation?.id covers t/getSalatName identity
