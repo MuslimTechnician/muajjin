@@ -14,16 +14,13 @@ public class DeviceBootReceiver extends BroadcastReceiver {
                 || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
-            // Recompose with the new clock/timezone first, then reschedule.
+            // Recompute for the new clock/timezone, re-render, reschedule.
             AppWidgetManager manager = AppWidgetManager.getInstance(context);
             ComponentName component = new ComponentName(context, PrayerWidgetProvider.class);
             int[] widgetIds = manager.getAppWidgetIds(component);
             if (widgetIds != null && widgetIds.length > 0) {
-                for (int widgetId : widgetIds) {
-                    PrayerWidgetProvider.updateAppWidget(context, manager, widgetId);
-                }
+                PrayerWidgetProvider.refreshAll(context);
             }
-            PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
         }
     }
 }

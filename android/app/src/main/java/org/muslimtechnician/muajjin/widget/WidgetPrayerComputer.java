@@ -1,0 +1,259 @@
+package org.muslimtechnician.muajjin.widget;
+
+import com.batoulapps.adhan.CalculationMethod;
+import com.batoulapps.adhan.CalculationParameters;
+import com.batoulapps.adhan.Coordinates;
+import com.batoulapps.adhan.Madhab;
+import com.batoulapps.adhan.PrayerTimes;
+import com.batoulapps.adhan.data.DateComponents;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.Calendar;
+import java.util.Locale;
+
+/**
+ * Recomputes the widget payload's raw prayer times natively with adhan, so
+ * the widget stays correct at midnight rollovers, timezone changes and clock
+ * changes without opening the app.
+ *
+ * Mirrors src/services/prayer-times-local.ts (same adhan algorithm family)
+ * and the display formatting of src/utils/time-utils.ts (12/24h, AM/PM
+ * labels, optional Bangla digits). Payloads without a "compute" snapshot
+ * (legacy v2) pass through untouched, returning null.
+ */
+public final class WidgetPrayerComputer {
+    private WidgetPrayerComputer() {}
+
+    private static final char[] BN_DIGITS = {'০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'};
+
+    /**
+     * Recomputes raw salat times, display strings, suhoor/iftar and
+     * transition timestamps for the date containing nowMillis. Labels,
+     * names, city, hijri date and user jamaah values are preserved.
+     *
+     * @return the same payload with fresh times, or null when the payload
+     *         predates the compute snapshot (caller keeps the old render).
+     */
+    public static JSONObject recompute(JSONObject payload, long nowMillis) {
+        try {
+            JSONObject compute = payload.optJSONObject("compute");
+            JSONObject display = payload.optJSONObject("display");
+            if (compute == null || display == null) {
+                return null;
+            }
+
+            Calendar cal = Calendar.getInstance();
+            cal.setTimeInMillis(nowMillis);
+            DateComponents today = new DateComponents(
+                    cal.get(Calendar.YEAR),
+                    cal.get(Calendar.MONTH) + 1,
+                    cal.get(Calendar.DAY_OF_MONTH));
+
+            Calendar tomorrow = (Calendar) cal.clone();
+            tomorrow.add(Calendar.DAY_OF_YEAR, 1);
+            DateComponents tomorrowComponents = new DateComponents(
+                    tomorrow.get(Calendar.YEAR),
+                    tomorrow.get(Calendar.MONTH) + 1,
+                    tomorrow.get(Calendar.DAY_OF_MONTH));
+
+            Coordinates coordinates = new Coordinates(
+                    compute.optDouble("latitude", 21.3891),
+                    compute.optDouble("longitude", 39.8579));
+            CalculationParameters params =
+                    parametersFor(compute.optInt("method", 1));
+            params.madhab = compute.optInt("madhab", 0) == 1
+                    ? Madhab.HANAFI
+                    : Madhab.SHAFI;
+
+            PrayerTimes times =
+                    new PrayerTimes(coordinates, today, params);
+            PrayerTimes tomorrowTimes =
+                    new PrayerTimes(coordinates, tomorrowComponents, params);
+
+            long fajr = times.fajr.getTime();
+            long shuruq = times.sunrise.getTime();
+            long dhuhr = times.dhuhr.getTime();
+            long asr = times.asr.getTime();
+            long ghurub = times.maghrib.getTime();
+            long maghrib = times.maghrib.getTime();
+            long isha = times.isha.getTime();
+            long tomorrowFajr = tomorrowTimes.fajr.getTime();
+
+            // Raw 24h values ("HH:MM"), exactly what the TS side pushes.
+            String fajrRaw = rawClock(fajr);
+            String shuruqRaw = rawClock(shuruq);
+            String dhuhrRaw = rawClock(dhuhr);
+            String asrRaw = rawClock(asr);
+            String ghurubRaw = rawClock(ghurub);
+            String maghribRaw = rawClock(maghrib);
+            String ishaRaw = rawClock(isha);
+            String tomorrowFajrRaw = rawClock(tomorrowFajr);
+
+            String[][] raw = {
+                    {fajrRaw, shuruqRaw},
+                    {dhuhrRaw, asrRaw},
+                    {asrRaw, ghurubRaw},
+                    {maghribRaw, ishaRaw},
+                    {ishaRaw, tomorrowFajrRaw},
+            };
+            long[][] epochs = {
+                    {fajr, shuruq},
+                    {dhuhr, asr},
+                    {asr, ghurub},
+                    {maghrib, isha},
+                    {isha, tomorrowFajr},
+            };
+
+            JSONArray salats = payload.getJSONArray("salats");
+            for (int i = 0; i < salats.length() && i < raw.length; i++) {
+                JSONObject salat = salats.getJSONObject(i);
+                salat.put("start", raw[i][0]);
+                salat.put("end", raw[i][1]);
+                salat.put("startDisplay", formatDisplay(raw[i][0], display));
+                salat.put("endDisplay", formatDisplay(raw[i][1], display));
+                String jamaah = rawValue(salat, "jamaah");
+                if (!jamaah.isEmpty()) {
+                    salat.put("jamaahDisplay", formatDisplay(jamaah, display));
+                }
+            }
+
+            JSONObject tomorrowFajrObject = payload.optJSONObject("tomorrowFajr");
+            if (tomorrowFajrObject != null) {
+                tomorrowFajrObject.put("start", tomorrowFajrRaw);
+                tomorrowFajrObject.put("end", rawClock(tomorrowTimes.sunrise.getTime()));
+                tomorrowFajrObject.put("startDisplay",
+                        formatDisplay(tomorrowFajrRaw, display));
+                tomorrowFajrObject.put("endDisplay",
+                        formatDisplay(rawClock(tomorrowTimes.sunrise.getTime()), display));
+            }
+
+            // Suhoor/Iftar follow Fajr/Maghrib with the user's minute shifts.
+            int suhoorAdjustment = display.optInt("suhoorAdjustment", 0);
+            int iftarAdjustment = display.optInt("iftarAdjustment", 0);
+            JSONObject labels = payload.optJSONObject("labels");
+            String suhoorLabel = labels != null ? labels.optString("suhoor", "") : "";
+            String iftarLabel = labels != null ? labels.optString("iftar", "") : "";
+            payload.put("suhoor", (suhoorLabel.isEmpty() ? "" : suhoorLabel + " ")
+                    + formatDisplay(shiftMinutes(fajrRaw, suhoorAdjustment), display));
+            payload.put("iftar", (iftarLabel.isEmpty() ? "" : iftarLabel + " ")
+                    + formatDisplay(shiftMinutes(maghribRaw, iftarAdjustment), display));
+
+            // Transition alarm instants: 7 today + tomorrow's Fajr, ascending.
+            JSONArray transitions = new JSONArray();
+            transitions.put(fajr);
+            transitions.put(shuruq);
+            transitions.put(dhuhr);
+            transitions.put(asr);
+            transitions.put(ghurub);
+            transitions.put(maghrib);
+            transitions.put(isha);
+            transitions.put(tomorrowFajr);
+            sortLongs(transitions);
+            payload.put("transitionTimestamps", transitions);
+
+            return payload;
+        } catch (Exception e) {
+            // Never crash a widget tick; the caller keeps the stale render.
+            return null;
+        }
+    }
+
+    /** App method id -> adhan parameters. Tehran (7) is absent from
+     * adhan-java and is reproduced with its published angles (17.7 / 14). */
+    private static CalculationParameters parametersFor(int methodId) {
+        switch (methodId) {
+            case 1: return CalculationMethod.KARACHI.getParameters();
+            case 2: return CalculationMethod.NORTH_AMERICA.getParameters();
+            case 3: return CalculationMethod.MUSLIM_WORLD_LEAGUE.getParameters();
+            case 4: return CalculationMethod.UMM_AL_QURA.getParameters();
+            case 5: return CalculationMethod.EGYPTIAN.getParameters();
+            case 7: return new CalculationParameters(17.7, 14.0);
+            case 8: return CalculationMethod.DUBAI.getParameters();
+            case 9: return CalculationMethod.KUWAIT.getParameters();
+            case 10: return CalculationMethod.QATAR.getParameters();
+            case 11: return CalculationMethod.SINGAPORE.getParameters();
+            case 12:
+            case 15: return CalculationMethod.MOON_SIGHTING_COMMITTEE.getParameters();
+            default: return CalculationMethod.KARACHI.getParameters();
+        }
+    }
+
+    /** "HH:MM" in the device timezone. */
+    private static String rawClock(long epochMillis) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(epochMillis);
+        return String.format(Locale.US, "%02d:%02d",
+                c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+    }
+
+    /** Mirrors time-utils.ts formatTime: 24h padded, 12h with labels. */
+    private static String formatDisplay(String hhmm, JSONObject display) {
+        int minutes = parseMinutes(hhmm);
+        if (minutes < 0) return "--:--";
+        int h = minutes / 60;
+        int m = minutes % 60;
+        String timeText;
+        if ("24h".equals(display.optString("timeFormat", "24h"))) {
+            timeText = String.format(Locale.US, "%02d:%02d", h, m);
+        } else {
+            String ampm = h >= 12
+                    ? display.optString("pmLabel", "PM")
+                    : display.optString("amLabel", "AM");
+            int hours12 = h % 12 == 0 ? 12 : h % 12;
+            timeText = hours12 + String.format(Locale.US, ":%02d", m) + " " + ampm;
+        }
+        return display.optBoolean("bnDigits", false)
+                ? toBanglaDigits(timeText)
+                : timeText;
+    }
+
+    private static int parseMinutes(String hhmm) {
+        if (hhmm == null || hhmm.length() < 4) return -1;
+        int colon = hhmm.indexOf(':');
+        if (colon <= 0 || colon == hhmm.length() - 1) return -1;
+        try {
+            int h = Integer.parseInt(hhmm.substring(0, colon));
+            int m = Integer.parseInt(hhmm.substring(colon + 1));
+            if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
+            return h * 60 + m;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    private static String shiftMinutes(String hhmm, int adjustment) {
+        int minutes = parseMinutes(hhmm);
+        if (minutes < 0) return "--:--";
+        int shifted = ((minutes + adjustment) % 1440 + 1440) % 1440;
+        return String.format(Locale.US, "%02d:%02d", shifted / 60, shifted % 60);
+    }
+
+    private static String toBanglaDigits(String s) {
+        StringBuilder sb = new StringBuilder(s.length());
+        for (char ch : s.toCharArray()) {
+            sb.append(ch >= '0' && ch <= '9' ? BN_DIGITS[ch - '0'] : ch);
+        }
+        return sb.toString();
+    }
+
+    private static String rawValue(JSONObject object, String key) {
+        String v = object.optString(key, "");
+        if (v.isEmpty() || "null".equals(v)) return "";
+        return v;
+    }
+
+    private static void sortLongs(JSONArray array) throws org.json.JSONException {
+        int n = array.length();
+        for (int i = 1; i < n; i++) {
+            long key = array.optLong(i);
+            int j = i - 1;
+            while (j >= 0 && array.optLong(j) > key) {
+                array.put(j + 1, array.optLong(j));
+                j--;
+            }
+            array.put(j + 1, key);
+        }
+    }
+}

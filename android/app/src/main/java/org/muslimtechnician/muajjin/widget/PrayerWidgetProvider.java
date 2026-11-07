@@ -3,6 +3,7 @@ package org.muslimtechnician.muajjin.widget;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -39,8 +40,40 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         PrayerAlarmScheduler.cancel(context);
     }
 
-    public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
-        try {
+    /**
+     * One-stop refresh used by the alarm and system-event receivers: if the
+     * payload carries a compute snapshot, recompute times natively first
+     * (midnight rollover / timezone / clock changes without the app), then
+     * re-render every widget and schedule the next transition alarm.
+     */
+    public static void refreshAll(Context context) {
+        SharedPreferences prefs =
+                context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String rawJson = prefs.getString(KEY_DATA, null);
+        if (rawJson != null) {
+            try {
+                JSONObject updated = WidgetPrayerComputer.recompute(
+                        new JSONObject(rawJson), System.currentTimeMillis());
+                if (updated != null) {
+                    prefs.edit().putString(KEY_DATA, updated.toString()).apply();
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Native recompute skipped", e);
+            }
+        }
+
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        ComponentName component = new ComponentName(context, PrayerWidgetProvider.class);
+        int[] widgetIds = manager.getAppWidgetIds(component);
+        if (widgetIds != null && widgetIds.length > 0) {
+            for (int widgetId : widgetIds) {
+                updateAppWidget(context, manager, widgetId);
+            }
+        }
+        PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
+    }
+
+    public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {        try {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_prayer_times);
 
             // Click anywhere on widget to open MainActivity
