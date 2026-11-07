@@ -113,8 +113,6 @@ public class WidgetPrayerComputerTest {
         JSONObject out = WidgetPrayerComputer.recompute(
                 payload, localEpoch(2026, 11, 7, 10, 0));
         assertNotNull(out);
-        System.out.println("DEBUG TZ=" + TimeZone.getDefault().getID()
-                + " salats=" + out.getJSONArray("salats"));
         assertEquals("04:50", raw(out, 0, "start")); // Fajr
         assertEquals("06:08", raw(out, 0, "end"));   // Shuruq
         assertEquals("11:43", raw(out, 1, "start")); // Dhuhr
@@ -131,6 +129,9 @@ public class WidgetPrayerComputerTest {
         // Suhoor/Iftar track Fajr/Maghrib with the configured labels.
         assertEquals("Suhoor 04:50", out.getString("suhoor"));
         assertEquals("Iftar 17:16", out.getString("iftar"));
+
+        // Hijri header recomputed natively (matches @umalqura/core).
+        assertEquals("27 Jumada al-Ula 1448", out.getString("hijriDate"));
 
         // Transitions: 7 today + tomorrow Fajr, ascending.
         JSONArray transitions = out.getJSONArray("transitionTimestamps");
@@ -191,6 +192,7 @@ public class WidgetPrayerComputerTest {
         assertNotNull(out);
         // 2026-11-08 golden values — the day rolled over without the app.
         assertEquals("04:51", raw(out, 0, "start"));
+        assertEquals("28 Jumada al-Ula 1448", out.getString("hijriDate"));
         assertEquals("11:43", raw(out, 1, "start"));
     }
 
@@ -221,6 +223,8 @@ public class WidgetPrayerComputerTest {
         assertEquals("৫:১৬ PM", raw(out, 3, "startDisplay"));
         // Raw values stay in 24h for the clock math.
         assertEquals("17:16", raw(out, 3, "start"));
+        // Hijri numerals localize like the times do (month name stays Latin).
+        assertEquals("২৭ Jumada al-Ula ১৪৪৮", out.getString("hijriDate"));
     }
 
     @Test

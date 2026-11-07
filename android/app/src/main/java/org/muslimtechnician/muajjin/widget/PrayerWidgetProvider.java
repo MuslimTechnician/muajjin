@@ -21,10 +21,9 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-        for (int appWidgetId : appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId);
-        }
-        PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
+        // The system's periodic tick must also recompute (exact alarms may be
+        // deferred by Doze), otherwise a stale payload survives all day.
+        refreshAll(context);
     }
 
     @Override
@@ -69,8 +68,8 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             for (int widgetId : widgetIds) {
                 updateAppWidget(context, manager, widgetId);
             }
+            PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
         }
-        PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
     }
 
     public static void updateAppWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {        try {
@@ -106,7 +105,7 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                 views.setTextViewText(R.id.tv_widget_iftar, iftar);
 
                 if (WidgetDataComposer.isV2(data)) {
-                    // v2: derive the two rows from raw salat data + the current clock
+                    // Derive the two rows from raw salat data + the current clock
                     WidgetDataComposer.Composed composed =
                             WidgetDataComposer.compose(data, System.currentTimeMillis());
                     if (composed != null) {
@@ -118,37 +117,6 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                                 R.id.tv_next_hero_label, R.id.tv_next_hero_time,
                                 R.id.tv_next_sub_label, R.id.tv_next_sub_time,
                                 composed.next);
-                    }
-                } else {
-                    // v1 legacy snapshot: precomputed card data from an older payload
-                    JSONObject current = data.optJSONObject("currentPrayer");
-                    if (current != null) {
-                        boolean isBetweenSalat = current.optBoolean("isBetweenSalat", false);
-                        views.setTextViewText(R.id.tv_current_name, current.optString("name", "SALAT"));
-                        views.setTextViewText(R.id.tv_current_status,
-                                current.optString("status", isBetweenSalat ? "Between" : "Current"));
-                        views.setTextViewText(R.id.tv_current_hero_label,
-                                current.optString("heroLabel", "JAMA'AH TIME"));
-                        views.setTextViewText(R.id.tv_current_hero_time,
-                                current.optString("heroTime", "--:--"));
-                        views.setTextViewText(R.id.tv_current_sub_label,
-                                current.optString("subLabel", "Ends at:"));
-                        views.setTextViewText(R.id.tv_current_sub_time,
-                                current.optString("subTime", "--:--"));
-                    }
-
-                    JSONObject next = data.optJSONObject("nextPrayer");
-                    if (next != null) {
-                        views.setTextViewText(R.id.tv_next_name, next.optString("name", "SALAT"));
-                        views.setTextViewText(R.id.tv_next_status, next.optString("status", "Next"));
-                        views.setTextViewText(R.id.tv_next_hero_label,
-                                next.optString("heroLabel", "STARTS AT"));
-                        views.setTextViewText(R.id.tv_next_hero_time,
-                                next.optString("heroTime", "--:--"));
-                        views.setTextViewText(R.id.tv_next_sub_label,
-                                next.optString("subLabel", "Jama'ah:"));
-                        views.setTextViewText(R.id.tv_next_sub_time,
-                                next.optString("subTime", "--:--"));
                     }
                 }
             }

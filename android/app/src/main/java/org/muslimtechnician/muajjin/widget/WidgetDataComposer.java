@@ -74,12 +74,12 @@ public final class WidgetDataComposer {
 
             // Pass 1: parse all starts (period i's end may fall back to start[i+1]).
             for (int i = 0; i < n; i++) {
-                start[i] = parseMinutes(src[i].optString("start", ""));
+                start[i] = WidgetTimes.parseMinutes(src[i].optString("start", ""));
             }
             // Pass 2: parse ends; a missing end means the period runs until the
             // next listed period starts.
             for (int i = 0; i < n; i++) {
-                int parsedEnd = parseMinutes(src[i].optString("end", ""));
+                int parsedEnd = WidgetTimes.parseMinutes(src[i].optString("end", ""));
                 wraps[i] = parsedEnd >= 0 && parsedEnd <= start[i];
                 if (parsedEnd >= 0) {
                     end[i] = parsedEnd;
@@ -152,7 +152,7 @@ public final class WidgetDataComposer {
 
     /** Active period row: jamaah hero when set, else start; sub is always End. */
     private static ComposedRow activeCurrentRow(JSONObject s, JSONObject labels) {
-        String jamaah = raw(s, "jamaah");
+        String jamaah = WidgetTimes.rawValue(s, "jamaah");
         boolean hasJamaah = !jamaah.isEmpty();
         return new ComposedRow(
                 s.optString("name", ""),
@@ -167,7 +167,7 @@ public final class WidgetDataComposer {
 
     /** Upcoming period row: start hero; sub is jamaah when set, else end. */
     private static ComposedRow nextRow(JSONObject s, JSONObject labels) {
-        String jamaah = raw(s, "jamaah");
+        String jamaah = WidgetTimes.rawValue(s, "jamaah");
         boolean hasJamaah = !jamaah.isEmpty();
         return new ComposedRow(
                 s.optString("name", ""),
@@ -180,39 +180,17 @@ public final class WidgetDataComposer {
                         : displayOf(s, "endDisplay", "end", "--:--"));
     }
 
-    /** Raw value with absent / JSON-null / "null" treated as empty. */
-    private static String raw(JSONObject s, String key) {
-        String v = s.optString(key, "");
-        if (v.isEmpty() || "null".equals(v)) return "";
-        return v;
-    }
-
     /** Prefer the pre-formatted display string; fall back to the raw value. */
     private static String displayOf(JSONObject s, String displayKey, String rawKey, String fallback) {
-        String d = raw(s, displayKey);
+        String d = WidgetTimes.rawValue(s, displayKey);
         if (!d.isEmpty()) return d;
-        String r = raw(s, rawKey);
+        String r = WidgetTimes.rawValue(s, rawKey);
         return r.isEmpty() ? fallback : r;
     }
 
     private static String labelText(JSONObject labels, String key) {
         String v = labels.optString(key, "");
         return v.isEmpty() ? key : v;
-    }
-
-    /** "HH:MM" -> minutes of day; -1 when blank or malformed. */
-    private static int parseMinutes(String hhmm) {
-        if (hhmm == null || hhmm.length() < 4) return -1;
-        int colon = hhmm.indexOf(':');
-        if (colon <= 0 || colon == hhmm.length() - 1) return -1;
-        try {
-            int h = Integer.parseInt(hhmm.substring(0, colon));
-            int m = Integer.parseInt(hhmm.substring(colon + 1));
-            if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
-            return h * 60 + m;
-        } catch (NumberFormatException e) {
-            return -1;
-        }
     }
 
     private static int minutesOf(long nowMillis) {
