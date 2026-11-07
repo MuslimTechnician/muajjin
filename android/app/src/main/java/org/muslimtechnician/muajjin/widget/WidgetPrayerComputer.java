@@ -10,6 +10,9 @@ import com.batoulapps.adhan.data.DateComponents;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.time.LocalDate;
+import java.time.chrono.HijrahDate;
+import java.time.temporal.ChronoField;
 import java.util.Calendar;
 import java.util.Locale;
 
@@ -113,7 +116,7 @@ public final class WidgetPrayerComputer {
                 salat.put("end", raw[i][1]);
                 salat.put("startDisplay", formatDisplay(raw[i][0], display));
                 salat.put("endDisplay", formatDisplay(raw[i][1], display));
-                String jamaah = rawValue(salat, "jamaah");
+                String jamaah = WidgetTimes.rawValue(salat, "jamaah");
                 if (!jamaah.isEmpty()) {
                     salat.put("jamaahDisplay", formatDisplay(jamaah, display));
                 }
@@ -153,6 +156,10 @@ public final class WidgetPrayerComputer {
             sortLongs(transitions);
             payload.put("transitionTimestamps", transitions);
 
+            // Hijri header (JDK HijrahDate = same Umm al-Qura table as the
+            // app's @umalqura/core, verified value-for-value).
+            payload.put("hijriDate", hijriDateString(compute, display, cal, maghrib));
+
             return payload;
         } catch (Exception e) {
             // Never crash a widget tick; the caller keeps the stale render.
@@ -190,7 +197,7 @@ public final class WidgetPrayerComputer {
 
     /** Mirrors time-utils.ts formatTime: 24h padded, 12h with labels. */
     private static String formatDisplay(String hhmm, JSONObject display) {
-        int minutes = parseMinutes(hhmm);
+        int minutes = WidgetTimes.parseMinutes(hhmm);
         if (minutes < 0) return "--:--";
         int h = minutes / 60;
         int m = minutes % 60;
@@ -209,22 +216,8 @@ public final class WidgetPrayerComputer {
                 : timeText;
     }
 
-    private static int parseMinutes(String hhmm) {
-        if (hhmm == null || hhmm.length() < 4) return -1;
-        int colon = hhmm.indexOf(':');
-        if (colon <= 0 || colon == hhmm.length() - 1) return -1;
-        try {
-            int h = Integer.parseInt(hhmm.substring(0, colon));
-            int m = Integer.parseInt(hhmm.substring(colon + 1));
-            if (h < 0 || h > 23 || m < 0 || m > 59) return -1;
-            return h * 60 + m;
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
     private static String shiftMinutes(String hhmm, int adjustment) {
-        int minutes = parseMinutes(hhmm);
+        int minutes = WidgetTimes.parseMinutes(hhmm);
         if (minutes < 0) return "--:--";
         int shifted = ((minutes + adjustment) % 1440 + 1440) % 1440;
         return String.format(Locale.US, "%02d:%02d", shifted / 60, shifted % 60);
@@ -238,10 +231,33 @@ public final class WidgetPrayerComputer {
         return sb.toString();
     }
 
-    private static String rawValue(JSONObject object, String key) {
-        String v = object.optString(key, "");
-        if (v.isEmpty() || "null".equals(v)) return "";
-        return v;
+    private static final String[] HIJRI_MONTHS = {
+            "Muharram", "Safar", "Rabi al-Awwal", "Rabi al-Thani",
+            "Jumada al-Ula", "Jumada al-Akhirah", "Rajab", "Sha'ban",
+            "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah"
+    };
+
+    /** Mirrors hijri-utils.ts: Umm al-Qura conversion with the optional
+     * day shift at Maghrib and the user's day adjustment. */
+    private static String hijriDateString(JSONObject compute, JSONObject display,
+                                          Calendar now, long maghribEpoch) {
+        LocalDate gregorian = LocalDate.of(now.get(Calendar.YEAR),
+                now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
+        if (compute.optBoolean("hijriChangeAtMaghrib", false)
+                && now.getTimeInMillis() >= maghribEpoch) {
+            gregorian = gregorian.plusDays(1);
+        }
+        int adjustment = compute.optInt("hijriAdjustment", 0);
+        if (adjustment != 0) {
+            gregorian = gregorian.plusDays(adjustment);
+        }
+        HijrahDate hijri = HijrahDate.from(gregorian);
+        String text = hijri.get(ChronoField.DAY_OF_MONTH) + " "
+                + HIJRI_MONTHS[hijri.get(ChronoField.MONTH_OF_YEAR) - 1] + " "
+                + hijri.get(ChronoField.YEAR);
+        return display.optBoolean("bnDigits", false)
+                ? toBanglaDigits(text)
+                : text;
     }
 
     private static void sortLongs(JSONArray array) throws org.json.JSONException {

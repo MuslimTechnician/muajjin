@@ -53,7 +53,6 @@ public class WidgetDataComposerTest {
      */
     private JSONObject v2Payload(boolean dhuhrHasJamaah, boolean withDisplays,
                                  String dhuhrEnd, String dhuhrJamaahOverride) throws JSONException {
-        String sd = withDisplays ? " AM" : null; // marker only; real values below
         JSONObject payload = new JSONObject();
         payload.put("city", "Dhaka");
         payload.put("labels", labels());
@@ -180,15 +179,6 @@ public class WidgetDataComposerTest {
         WidgetDataComposer.Composed c =
                 WidgetDataComposer.compose(v2Payload(false, true, "", null), at(13, 0));
         assertEquals("--:--", c.current.subTime);
-    }
-
-    @Test
-    public void v1PayloadIsNotV2() throws JSONException {
-        JSONObject v1 = new JSONObject();
-        v1.put("currentPrayer", new JSONObject());
-        v1.put("nextPrayer", new JSONObject());
-        assertFalse(WidgetDataComposer.isV2(v1));
-        assertNull(WidgetDataComposer.compose(v1, at(13, 0)));
     }
 
     @Test

@@ -30,6 +30,13 @@ export function useWidgetSync() {
         const today = new Date();
         const rawTimes = calculatePrayerTimesLocally(today, settings);
 
+        // Tomorrow's real times: the Isha period ends at tomorrow's Fajr
+        // (not today's), keeping the payload identical to what the native
+        // recompute produces at the day rollover.
+        const tomorrowDate = new Date(today);
+        tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+        const tomorrowTimes = calculatePrayerTimesLocally(tomorrowDate, settings);
+
         // Calculate Hijri date
         const hijri = calculateHijriDate(
           today,
@@ -38,7 +45,9 @@ export function useWidgetSync() {
           settings.hijriDateChangeAtMaghrib,
         );
 
-        const hijriStr = `${hijri.day} ${hijri.month.en} ${hijri.year}`;
+        const hijriStr = toLocalDigits(
+          `${hijri.day} ${hijri.month.en} ${hijri.year}`,
+        );
 
         // Calculate Suhoor & Iftar times
         const suhoorTime = adjustTime(rawTimes.Fajr, settings.suhoorAdjustment || 0);
@@ -49,7 +58,12 @@ export function useWidgetSync() {
 
         // Raw per-salat periods; the native side derives current/next by clock
         const salats = buildSalats(rawTimes, settings.jamaahTimes, getSalatName, fmt);
-        const tomorrowFajr = buildTomorrowFajr(rawTimes, getSalatName, fmt);
+        // Isha wraps midnight: end it at TOMORROW's real Fajr (buildSalats
+        // only has today's), matching the native recompute exactly.
+        const isha = salats[salats.length - 1];
+        isha.end = tomorrowTimes.Fajr;
+        isha.endDisplay = fmt(tomorrowTimes.Fajr);
+        const tomorrowFajr = buildTomorrowFajr(tomorrowTimes, getSalatName, fmt);
         const labels = getWidgetLabels(t);
 
         // Compute transition timestamps for AlarmManager
@@ -71,10 +85,10 @@ export function useWidgetSync() {
           transitionTimestamps.push(tDate.getTime());
         });
 
-        // Add tomorrow's Fajr
+        // Add tomorrow's real Fajr
         const tomorrowFajrDate = new Date(today);
         tomorrowFajrDate.setDate(tomorrowFajrDate.getDate() + 1);
-        const [fH, fM] = rawTimes.Fajr.split(':').map(Number);
+        const [fH, fM] = tomorrowTimes.Fajr.split(':').map(Number);
         tomorrowFajrDate.setHours(fH, fM, 0, 0);
         transitionTimestamps.push(tomorrowFajrDate.getTime());
 
@@ -97,6 +111,8 @@ export function useWidgetSync() {
             longitude: settings.longitude || 39.8579,
             method: settings.method,
             madhab: settings.madhab,
+            hijriAdjustment: settings.hijriAdjustment || 0,
+            hijriChangeAtMaghrib: settings.hijriDateChangeAtMaghrib || false,
           },
           display: {
             timeFormat: resolveTimeFormat(settings.timeFormat || 'system'),

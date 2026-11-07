@@ -44,10 +44,10 @@ public class WidgetBridgePlugin extends Plugin {
             for (int widgetId : widgetIds) {
                 PrayerWidgetProvider.updateAppWidget(context, appWidgetManager, widgetId);
             }
+            // Schedule next exact alarm only while at least one widget exists,
+            // so a removed widget never leaves a device-waking alarm behind.
+            PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
         }
-
-        // Schedule next exact alarm
-        PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
 
         call.resolve();
     }

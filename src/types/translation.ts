@@ -118,6 +118,9 @@ export interface TranslationStrings {
     next: string;
     between: string;
     waiting: string;
+    exactAlarmTitle: string;
+    exactAlarmDesc: string;
+    exactAlarmAllow: string;
   };
   calculationMethods: {
     muslimWorldLeague: string;
