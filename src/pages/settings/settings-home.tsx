@@ -1,3 +1,4 @@
+import { ExactAlarmBanner } from '@/components/settings/exact-alarm-banner';
 import { SettingsPageLayout } from '@/components/settings/settings-page-layout';
 import { Card } from '@/components/ui/card';
 import { SelectionButtonGroup } from '@/components/ui/selection-button-group';
@@ -92,6 +93,7 @@ const SettingsHome: FC = () => {
       title={t('settings.title')}
       showBackButton={false}
       contentClassName="max-w-md mx-auto px-5 py-6 space-y-3">
+      <ExactAlarmBanner />
       <Card className="p-4">
         <div className="space-y-4">
           <div className="space-y-1">
