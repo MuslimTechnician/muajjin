@@ -113,6 +113,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Same algorithm family as the app's adhan TS port, so the widget can
+    // recompute prayer times natively (midnight / timezone / clock changes).
+    implementation "com.batoulapps.adhan:adhan:1.2.1"
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:20240303"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

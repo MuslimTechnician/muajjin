@@ -19,11 +19,7 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        for (int widgetId : widgetIds) {
-            PrayerWidgetProvider.updateAppWidget(context, manager, widgetId);
-        }
-
-        // Reschedule the subsequent alarm
-        PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
+        // Recompute (if the payload has a compute snapshot) + re-render + reschedule.
+        PrayerWidgetProvider.refreshAll(context);
     }
 }

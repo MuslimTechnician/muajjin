@@ -6,7 +6,12 @@ import { useTranslation } from '@/contexts/translation-context';
 import { calculatePrayerTimesLocally } from '@/services/prayer-times-local';
 import { calculateHijriDate } from '@/utils/hijri-utils';
 import { getWidgetLabels, buildSalats, buildTomorrowFajr } from '@/utils/widget-labels';
-import { formatTime, adjustTime } from '@/utils/time-utils';
+import {
+  formatTime,
+  adjustTime,
+  resolveTimeFormat,
+  toLocalDigits,
+} from '@/utils/time-utils';
 import { WidgetBridge } from '@/plugins/widget-bridge';
 
 export function useWidgetSync() {
@@ -85,6 +90,22 @@ export function useWidgetSync() {
           salats,
           tomorrowFajr,
           transitionTimestamps,
+          // Snapshots so the native side can recompute times itself at
+          // midnight / timezone / clock changes without opening the app.
+          compute: {
+            latitude: settings.latitude || 21.3891,
+            longitude: settings.longitude || 39.8579,
+            method: settings.method,
+            madhab: settings.madhab,
+          },
+          display: {
+            timeFormat: resolveTimeFormat(settings.timeFormat || 'system'),
+            amLabel: t('common.am'),
+            pmLabel: t('common.pm'),
+            bnDigits: toLocalDigits('0') !== '0',
+            suhoorAdjustment: settings.suhoorAdjustment || 0,
+            iftarAdjustment: settings.iftarAdjustment || 0,
+          },
         };
 
         const serialized = JSON.stringify(payload);
