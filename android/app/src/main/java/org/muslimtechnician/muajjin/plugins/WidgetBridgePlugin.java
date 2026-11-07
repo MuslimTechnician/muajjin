@@ -1,10 +1,16 @@
 package org.muslimtechnician.muajjin.plugins;
 
+import android.app.AlarmManager;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
 
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -43,6 +49,50 @@ public class WidgetBridgePlugin extends Plugin {
         // Schedule next exact alarm
         PrayerAlarmScheduler.scheduleNextPrayerUpdate(context);
 
+        call.resolve();
+    }
+
+    /** True when exact alarms may be scheduled (always true below Android 12). */
+    @PluginMethod
+    public void canScheduleExactAlarms(PluginCall call) {
+        boolean granted = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AlarmManager am =
+                    (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+            granted = am != null && am.canScheduleExactAlarms();
+        }
+        JSObject result = new JSObject();
+        result.put("granted", granted);
+        call.resolve(result);
+    }
+
+    /** Opens the system exact-alarm permission page when it is denied. */
+    @PluginMethod
+    public void requestExactAlarmPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AlarmManager am =
+                    (AlarmManager) getContext().getSystemService(Context.ALARM_SERVICE);
+            if (am != null && !am.canScheduleExactAlarms()) {
+                try {
+                    Intent intent =
+                            new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                    intent.setData(Uri.parse("package:" + getContext().getPackageName()));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getContext().startActivity(intent);
+                } catch (Exception e) {
+                    // Fallback: some builds require the action without a data URI.
+                    try {
+                        Intent fallback =
+                                new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                        fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        getContext().startActivity(fallback);
+                    } catch (Exception ignored) {
+                        call.reject("Exact-alarm settings screen unavailable");
+                        return;
+                    }
+                }
+            }
+        }
         call.resolve();
     }
 }
