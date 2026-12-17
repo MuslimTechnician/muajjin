@@ -59,7 +59,7 @@ jobs:
 
       - name: Checkout
         if: steps.tag.outputs.EXISTS == 'false'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.tag.outputs.TAG }}
           fetch-depth: 0
