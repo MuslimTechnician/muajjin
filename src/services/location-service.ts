@@ -20,6 +20,27 @@ export interface LocationError {
   type: 'gps' | 'ip' | 'geocoding' | 'unknown';
 }
 
+/**
+ * Build a proper Error that still satisfies the LocationError shape.
+ * Using a real Error (not a plain object) lets callers render the message:
+ * i18n keys ("errors.*") get translated, other text is shown as-is.
+ * `cause` keeps the original failure for debugging without surfacing
+ * technical detail to the user.
+ */
+function locationError(
+  message: string,
+  type: LocationError['type'],
+  code?: number,
+  cause?: unknown,
+): Error & LocationError {
+  const error = new Error(message, { cause }) as Error & LocationError;
+  error.type = type;
+  if (code !== undefined) {
+    error.code = code;
+  }
+  return error;
+}
+
 const LOCATION_DETECTION_TIMEOUT_MS = 25000;
 
 function withTimeout<T>(
@@ -62,12 +83,7 @@ async function getLocationByGPS(): Promise<Omit<LocationResult, 'method'>> {
         permissionResult.location === 'denied' ||
         permissionResult.coarseLocation === 'denied'
       ) {
-        throw {
-          message:
-            'Location permission denied. Please enable location access in app settings.',
-          type: 'gps',
-          code: 1,
-        } as LocationError;
+        throw locationError('errors.locationDenied', 'gps', 1);
       }
 
       // Get current position
@@ -238,13 +254,17 @@ async function getLocationByIP(): Promise<Omit<LocationResult, 'method'>> {
       const response = await fetch('https://ipwhois.app/json/');
 
       if (!response.ok) {
-        throw new Error(`IP API fallback returned ${response.status}`);
+        throw new Error(`IP API fallback returned ${response.status}`, {
+          cause: ipApiError,
+        });
       }
 
       const data = await response.json();
 
       if (!data.success) {
-        throw new Error('IP geolocation fallback failed');
+        throw new Error('IP geolocation fallback failed', {
+          cause: ipApiError,
+        });
       }
 
       return {
@@ -254,11 +274,12 @@ async function getLocationByIP(): Promise<Omit<LocationResult, 'method'>> {
         country: data.country || 'Unknown',
       };
     } catch (fallbackError) {
-      throw {
-        message:
-          'All IP geolocation methods failed. Please enter location manually.',
-        type: 'ip',
-      } as LocationError;
+      throw locationError(
+        'errors.locationAutoDetectFailed',
+        'ip',
+        undefined,
+        fallbackError,
+      );
     }
   }
 }
@@ -346,7 +367,9 @@ export async function detectLocation(): Promise<LocationResult> {
           };
         } catch (ipError) {
           // Both methods failed
-          throw new Error('errors.locationAutoDetectFailed');
+          throw new Error('errors.locationAutoDetectFailed', {
+            cause: ipError,
+          });
         }
       }
     })(),
