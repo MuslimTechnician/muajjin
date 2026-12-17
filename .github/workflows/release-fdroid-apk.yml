@@ -107,7 +107,7 @@ jobs:
 
       - name: Cache Gradle packages
         if: steps.tag.outputs.EXISTS == 'false'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
