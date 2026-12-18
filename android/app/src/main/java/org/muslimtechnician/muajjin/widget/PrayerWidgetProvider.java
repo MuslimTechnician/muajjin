@@ -87,14 +87,25 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
             String rawJson = prefs.getString(KEY_DATA, null);
 
             if (rawJson == null) {
-                // Default placeholders before first sync
+                // Default placeholders before first sync. RemoteViews are
+                // applied as diffs over the current view tree, so every
+                // field must be reset here — anything left unset keeps the
+                // values of the previous render (stale times would sit
+                // next to the "Open app to sync" header).
                 views.setTextViewText(R.id.tv_widget_city, "Muajjin");
                 views.setTextViewText(R.id.tv_widget_hijri, "• Open app to sync");
+                views.setTextViewText(R.id.tv_widget_suhoor, "");
+                views.setTextViewText(R.id.tv_widget_iftar, "");
+                resetRows(views);
             } else {
                 JSONObject data = new JSONObject(rawJson);
 
-                // Header info
+                // Header info (empty city: fall back to the app name like
+                // the JS side does for unset locations)
                 String city = data.optString("city", "Location");
+                if (city.isEmpty()) {
+                    city = "Muajjin";
+                }
                 String hijriDate = data.optString("hijriDate", "");
                 String suhoor = data.optString("suhoor", "--:--");
                 String iftar = data.optString("iftar", "--:--");
@@ -117,7 +128,14 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                                 R.id.tv_next_hero_label, R.id.tv_next_hero_time,
                                 R.id.tv_next_sub_label, R.id.tv_next_sub_time,
                                 composed.next);
+                    } else {
+                        // v2 payload is missing labels/tomorrowFajr: blank the
+                        // rows instead of leaving whatever was shown before.
+                        resetRows(views);
                     }
+                } else {
+                    // Legacy v1 payload carries no raw salat rows.
+                    resetRows(views);
                 }
             }
 
@@ -125,6 +143,22 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         } catch (Exception e) {
             Log.e(TAG, "Error updating app widget", e);
         }
+    }
+
+    /** Clears the two salat rows (placeholder / payload-without-rows state). */
+    private static void resetRows(RemoteViews views) {
+        views.setTextViewText(R.id.tv_current_name, "");
+        views.setTextViewText(R.id.tv_current_status, "");
+        views.setTextViewText(R.id.tv_current_hero_label, "");
+        views.setTextViewText(R.id.tv_current_hero_time, "--:--");
+        views.setTextViewText(R.id.tv_current_sub_label, "");
+        views.setTextViewText(R.id.tv_current_sub_time, "--:--");
+        views.setTextViewText(R.id.tv_next_name, "");
+        views.setTextViewText(R.id.tv_next_status, "");
+        views.setTextViewText(R.id.tv_next_hero_label, "");
+        views.setTextViewText(R.id.tv_next_hero_time, "--:--");
+        views.setTextViewText(R.id.tv_next_sub_label, "");
+        views.setTextViewText(R.id.tv_next_sub_time, "--:--");
     }
 
     private static void setRow(RemoteViews views, int nameId, int statusId, int heroLabelId,

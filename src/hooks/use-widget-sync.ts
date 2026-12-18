@@ -11,6 +11,7 @@ import {
   adjustTime,
   resolveTimeFormat,
   toLocalDigits,
+  setActiveLanguage,
 } from '@/utils/time-utils';
 import { WidgetBridge } from '@/plugins/widget-bridge';
 
@@ -27,6 +28,13 @@ export function useWidgetSync() {
 
     const syncToWidget = async () => {
       try {
+        // This effect can run before the translation context's own effect
+        // flips time-utils' module-level active language (React runs child
+        // effects first). Set it here so digits in the payload always match
+        // the labels — otherwise switching to Bangla pushes Bangla labels
+        // with Latin-digit times until some later settings change.
+        setActiveLanguage(activeTranslation?.id || 'en');
+
         const today = new Date();
         const rawTimes = calculatePrayerTimesLocally(today, settings);
 
