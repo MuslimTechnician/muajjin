@@ -27,10 +27,4 @@ public class MainActivity extends BridgeActivity {
             }
         }
     }
-
-    @Override
-    public void onBackPressed() {
-        // Let Capacitor handle the back press
-        super.onBackPressed();
-    }
 }
