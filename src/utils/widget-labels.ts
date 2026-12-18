@@ -1,3 +1,5 @@
+import { adjustTime } from '@/utils/time-utils';
+
 export interface WidgetLabels {
   suhoor: string;
   iftar: string;
@@ -65,7 +67,9 @@ export function getWidgetLabels(t: (key: string) => string): WidgetLabels {
   };
 }
 
-/** Raw per-salat periods + formatted display strings; jamaah omitted when unset. */
+/** Raw per-salat periods + formatted display strings; jamaah omitted when unset.
+ *  End displays follow the app table: a period ends one minute BEFORE the
+ *  next salat starts, so the widget's End column matches the app exactly. */
 export function buildSalats(
   rawTimes: WidgetRawTimes,
   jamaahTimes: Record<string, string | undefined> | undefined,
@@ -84,7 +88,7 @@ export function buildSalats(
       start,
       end,
       startDisplay: fmt(start),
-      endDisplay: fmt(end),
+      endDisplay: fmt(adjustTime(end, -1)),
     };
     if (jamaah !== undefined) {
       salat.jamaah = jamaah;
@@ -108,6 +112,6 @@ export function buildTomorrowFajr(
     start,
     end,
     startDisplay: fmt(start),
-    endDisplay: fmt(end),
+    endDisplay: fmt(adjustTime(end, -1)),
   };
 }
