@@ -6,6 +6,8 @@ import com.batoulapps.adhan.Coordinates;
 import com.batoulapps.adhan.Madhab;
 import com.batoulapps.adhan.PrayerTimes;
 import com.batoulapps.adhan.data.DateComponents;
+import com.batoulapps.adhan.data.TimeComponents;
+import com.batoulapps.adhan.internal.SolarTime;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -15,6 +17,7 @@ import java.time.chrono.HijrahDate;
 import java.time.temporal.ChronoField;
 import java.util.Calendar;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /**
  * Recomputes the widget payload's raw prayer times natively with adhan, so
@@ -80,8 +83,24 @@ public final class WidgetPrayerComputer {
             long dhuhr = times.dhuhr.getTime();
             long asr = times.asr.getTime();
             long ghurub = times.maghrib.getTime();
-            long maghrib = times.maghrib.getTime();
             long isha = times.isha.getTime();
+
+            // Tehran (method 7): adhan-js also applies the method's 4.5°
+            // maghrib angle (angle-based maghrib when it lands between
+            // sunset and isha). adhan-java has no Tehran, so reproduce it
+            // here or Maghrib/iftar would be ~18 min early vs the app.
+            if (compute.optInt("method", 1) == 7) {
+                SolarTime solarTime = new SolarTime(today, coordinates);
+                TimeComponents angleMaghrib =
+                        TimeComponents.fromDouble(solarTime.hourAngle(-4.5, true));
+                if (angleMaghrib != null) {
+                    long angleEpoch = roundedMinute(angleMaghrib.dateComponents(today).getTime());
+                    if (ghurub < angleEpoch && isha > angleEpoch) {
+                        ghurub = angleEpoch;
+                    }
+                }
+            }
+            long maghrib = ghurub;
             long tomorrowFajr = tomorrowTimes.fajr.getTime();
 
             // Raw 24h values ("HH:MM"), exactly what the TS side pushes.
@@ -193,6 +212,18 @@ public final class WidgetPrayerComputer {
         c.setTimeInMillis(epochMillis);
         return String.format(Locale.US, "%02d:%02d",
                 c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE));
+    }
+
+    /**
+     * Both adhan implementations round to the NEAREST minute with a
+     * seconds >= 30 tiebreak; reproduce that for values computed outside
+     * PrayerTimes (Tehran's angle-based Maghrib).
+     */
+    private static long roundedMinute(long epochMillis) {
+        Calendar utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+        utc.setTimeInMillis(epochMillis);
+        int seconds = utc.get(Calendar.SECOND);
+        return epochMillis - seconds * 1000L + (seconds >= 30 ? 60000L : 0);
     }
 
     /** Mirrors time-utils.ts formatTime: 24h padded, 12h with labels. */

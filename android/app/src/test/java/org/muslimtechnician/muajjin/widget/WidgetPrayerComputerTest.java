@@ -173,13 +173,16 @@ public class WidgetPrayerComputerTest {
     @Test
     public void goldenTehranAngles() throws Exception {
         // Method 7 (Tehran) is missing from adhan-java; the computer must
-        // reproduce it with the method's angles (fajr 17.7, isha 14).
+        // reproduce it with the method's angles (fajr 17.7, isha 14) AND
+        // the 4.5° maghrib angle that adhan-js applies — otherwise native
+        // Maghrib lands ~18 min before the app's.
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tehran"));
         JSONObject payload = buildPayload(35.6892, 51.3890, 7, 0);
         JSONObject out = WidgetPrayerComputer.recompute(
                 payload, localEpoch(2026, 11, 7, 10, 0));
         assertNotNull(out);
         assertEquals("05:06", raw(out, 0, "start"));
+        assertEquals("17:23", raw(out, 3, "start")); // Maghrib (angle-based, adhan-js golden)
         assertEquals("18:11", raw(out, 4, "start"));
     }
 
