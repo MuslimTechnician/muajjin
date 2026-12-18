@@ -1,9 +1,10 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Muajjin</string>
-    <string name="title_activity_main">Muajjin</string>
-    <string name="package_name">org.muslimtechnician.muajjin</string>
-    <string name="custom_url_scheme">org.muslimtechnician.muajjin</string>
+    <!-- Brand name and technical identifiers: intentionally untranslated. -->
+    <string name="app_name" translatable="false">Muajjin</string>
+    <string name="title_activity_main" translatable="false">Muajjin</string>
+    <string name="package_name" translatable="false">org.muslimtechnician.muajjin</string>
+    <string name="custom_url_scheme" translatable="false">org.muslimtechnician.muajjin</string>
     <string name="widget_name">Muajjin Prayer Times</string>
     <string name="widget_description">Shows Current and Next Salat times, Jama\'ah times, Suhoor and Iftar.</string>
 </resources>
