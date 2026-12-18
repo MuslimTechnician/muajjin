@@ -3,6 +3,7 @@ package org.muslimtechnician.muajjin.widget;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -130,12 +131,16 @@ public class WidgetPrayerComputerTest {
         assertEquals("Suhoor 04:50", out.getString("suhoor"));
         assertEquals("Iftar 17:16", out.getString("iftar"));
 
+        // End displays follow the app table convention: next start minus 1.
+        assertEquals("06:07", raw(out, 0, "endDisplay"));  // shuruq 06:08 - 1
+        assertEquals("17:15", raw(out, 2, "endDisplay"));  // ghurub 17:16 - 1
+
         // Hijri header recomputed natively (matches @umalqura/core).
         assertEquals("27 Jumada al-Ula 1448", out.getString("hijriDate"));
 
-        // Transitions: 7 today + tomorrow Fajr, ascending.
+        // Transitions: 7 today + tomorrow Fajr + next midnight, ascending.
         JSONArray transitions = out.getJSONArray("transitionTimestamps");
-        assertEquals(8, transitions.length());
+        assertEquals(9, transitions.length());
         long prev = 0;
         for (int i = 0; i < transitions.length(); i++) {
             long ts = transitions.getLong(i);
@@ -236,5 +241,60 @@ public class WidgetPrayerComputerTest {
         payload.remove("compute");
         assertNull(WidgetPrayerComputer.recompute(payload,
                 localEpoch(2026, 11, 7, 10, 0)));
+    }
+
+    @Test
+    public void hijriDayIsZeroPaddedLikeTheApp() throws Exception {
+        // 2026-01-24 is 05 Sha'ban 1447; hijri-utils.ts zero-pads the day,
+        // so the native header must not regress to "5 Sha'ban 1447".
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Dhaka"));
+        JSONObject payload = buildPayload(23.8103, 90.4125, 1, 0);
+        payload.getJSONObject("compute").put("hijriChangeAtMaghrib", false);
+        JSONObject out = WidgetPrayerComputer.recompute(
+                payload, localEpoch(2026, 1, 24, 10, 0));
+        assertNotNull(out);
+        assertEquals("05 Sha'ban 1447", out.getString("hijriDate"));
+    }
+
+    @Test
+    public void hijriFlipsAtMaghribByWallClockLikeTheApp() throws Exception {
+        // hijri-utils.ts compares wall-clock minutes against Maghrib, so a
+        // device timezone far ahead of the location flips the date even
+        // though the Maghrib epoch is still in the future. The native side
+        // must agree or the widget shows a day-behind hijri header.
+        TimeZone defaultTz = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Kiritimati")); // UTC+14
+            JSONObject payload = buildPayload(23.8103, 90.4125, 1, 0);
+            payload.getJSONObject("compute").put("hijriChangeAtMaghrib", true);
+            // Dec 18 2026 23:42 +14 = 09:42 GMT: past Maghrib on the wall
+            // clock (01:15 local) but the Maghrib epoch is 11:15 GMT.
+            JSONObject out = WidgetPrayerComputer.recompute(
+                    payload, localEpoch(2026, 12, 18, 23, 42));
+            assertNotNull(out);
+            // Dec 18 + 1 (Maghrib passed on the wall clock) = 10 Rajab 1448.
+            assertEquals("10 Rajab 1448", out.getString("hijriDate"));
+        } finally {
+            TimeZone.setDefault(defaultTz);
+        }
+    }
+
+    @Test
+    public void transitionsIncludeNextMidnight() throws Exception {
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Dhaka"));
+        JSONObject payload = buildPayload(23.8103, 90.4125, 1, 0);
+        JSONObject out = WidgetPrayerComputer.recompute(
+                payload, localEpoch(2026, 11, 7, 23, 0));
+        assertNotNull(out);
+        JSONArray transitions = out.getJSONArray("transitionTimestamps");
+        long expectedMidnight = localEpoch(2026, 11, 8, 0, 0);
+        boolean found = false;
+        for (int i = 0; i < transitions.length(); i++) {
+            if (transitions.getLong(i) == expectedMidnight) {
+                found = true;
+                break;
+            }
+        }
+        assertTrue("transitions must contain the next local midnight", found);
     }
 }

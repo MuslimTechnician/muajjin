@@ -56,13 +56,15 @@ export function useWidgetSync() {
         // Format helpers
         const fmt = (t?: string) => (t ? formatTime(t, settings.timeFormat) : '--:--');
 
-        // Raw per-salat periods; the native side derives current/next by clock
+        // Raw per-salat periods; the native side derives current/next by clock.
+        // End displays follow the app table's convention: a period ends one
+        // minute BEFORE the next salat starts (inclusive last minute).
         const salats = buildSalats(rawTimes, settings.jamaahTimes, getSalatName, fmt);
         // Isha wraps midnight: end it at TOMORROW's real Fajr (buildSalats
         // only has today's), matching the native recompute exactly.
         const isha = salats[salats.length - 1];
         isha.end = tomorrowTimes.Fajr;
-        isha.endDisplay = fmt(tomorrowTimes.Fajr);
+        isha.endDisplay = fmt(adjustTime(tomorrowTimes.Fajr, -1));
         const tomorrowFajr = buildTomorrowFajr(tomorrowTimes, getSalatName, fmt);
         const labels = getWidgetLabels(t);
 
@@ -91,6 +93,14 @@ export function useWidgetSync() {
         const [fH, fM] = tomorrowTimes.Fajr.split(':').map(Number);
         tomorrowFajrDate.setHours(fH, fM, 0, 0);
         transitionTimestamps.push(tomorrowFajrDate.getTime());
+
+        // Next local midnight: with the hijri date flipping at midnight
+        // (not Maghrib) no salat transition may fire until Fajr, leaving a
+        // stale hijri header for hours. Mirror the native recompute.
+        const nextMidnight = new Date(today);
+        nextMidnight.setDate(nextMidnight.getDate() + 1);
+        nextMidnight.setHours(0, 0, 0, 0);
+        transitionTimestamps.push(nextMidnight.getTime());
 
         // Sort ascending
         transitionTimestamps.sort((a, b) => a - b);

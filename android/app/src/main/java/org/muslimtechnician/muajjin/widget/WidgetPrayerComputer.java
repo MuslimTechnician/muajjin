@@ -134,7 +134,10 @@ public final class WidgetPrayerComputer {
                 salat.put("start", raw[i][0]);
                 salat.put("end", raw[i][1]);
                 salat.put("startDisplay", formatDisplay(raw[i][0], display));
-                salat.put("endDisplay", formatDisplay(raw[i][1], display));
+                // The app's table renders each period as ending one minute
+                // BEFORE the next salat starts (inclusive last minute), so
+                // mirror that here or every End would read +1 vs the app.
+                salat.put("endDisplay", formatDisplay(shiftMinutes(raw[i][1], -1), display));
                 String jamaah = WidgetTimes.rawValue(salat, "jamaah");
                 if (!jamaah.isEmpty()) {
                     salat.put("jamaahDisplay", formatDisplay(jamaah, display));
@@ -148,7 +151,8 @@ public final class WidgetPrayerComputer {
                 tomorrowFajrObject.put("startDisplay",
                         formatDisplay(tomorrowFajrRaw, display));
                 tomorrowFajrObject.put("endDisplay",
-                        formatDisplay(rawClock(tomorrowTimes.sunrise.getTime()), display));
+                        formatDisplay(shiftMinutes(
+                                rawClock(tomorrowTimes.sunrise.getTime()), -1), display));
             }
 
             // Suhoor/Iftar follow Fajr/Maghrib with the user's minute shifts.
@@ -162,7 +166,10 @@ public final class WidgetPrayerComputer {
             payload.put("iftar", (iftarLabel.isEmpty() ? "" : iftarLabel + " ")
                     + formatDisplay(shiftMinutes(maghribRaw, iftarAdjustment), display));
 
-            // Transition alarm instants: 7 today + tomorrow's Fajr, ascending.
+            // Transition alarm instants: 7 today + tomorrow's Fajr + the next
+            // local midnight, ascending. Midnight is needed because when the
+            // hijri date flips at midnight (not Maghrib) no salat transition
+            // may fire until Fajr, leaving a stale hijri header for hours.
             JSONArray transitions = new JSONArray();
             transitions.put(fajr);
             transitions.put(shuruq);
@@ -172,6 +179,13 @@ public final class WidgetPrayerComputer {
             transitions.put(maghrib);
             transitions.put(isha);
             transitions.put(tomorrowFajr);
+            Calendar nextMidnight = (Calendar) cal.clone();
+            nextMidnight.add(Calendar.DAY_OF_YEAR, 1);
+            nextMidnight.set(Calendar.HOUR_OF_DAY, 0);
+            nextMidnight.set(Calendar.MINUTE, 0);
+            nextMidnight.set(Calendar.SECOND, 0);
+            nextMidnight.set(Calendar.MILLISECOND, 0);
+            transitions.put(nextMidnight.getTimeInMillis());
             sortLongs(transitions);
             payload.put("transitionTimestamps", transitions);
 
@@ -269,23 +283,33 @@ public final class WidgetPrayerComputer {
     };
 
     /** Mirrors hijri-utils.ts: Umm al-Qura conversion with the optional
-     * day shift at Maghrib and the user's day adjustment. */
+     * day shift at Maghrib and the user's day adjustment. The Maghrib
+     * comparison uses wall-clock minutes (not epochs) — that is what the
+     * TS side does, so the widget must not flip at a different moment
+     * when the device timezone differs from the location's timezone. */
     private static String hijriDateString(JSONObject compute, JSONObject display,
                                           Calendar now, long maghribEpoch) {
         LocalDate gregorian = LocalDate.of(now.get(Calendar.YEAR),
                 now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
-        if (compute.optBoolean("hijriChangeAtMaghrib", false)
-                && now.getTimeInMillis() >= maghribEpoch) {
-            gregorian = gregorian.plusDays(1);
+        if (compute.optBoolean("hijriChangeAtMaghrib", false)) {
+            int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+            int maghribMin = WidgetTimes.parseMinutes(rawClock(maghribEpoch));
+            if (maghribMin >= 0 && nowMin >= maghribMin) {
+                gregorian = gregorian.plusDays(1);
+            }
         }
         int adjustment = compute.optInt("hijriAdjustment", 0);
         if (adjustment != 0) {
             gregorian = gregorian.plusDays(adjustment);
         }
         HijrahDate hijri = HijrahDate.from(gregorian);
-        String text = hijri.get(ChronoField.DAY_OF_MONTH) + " "
-                + HIJRI_MONTHS[hijri.get(ChronoField.MONTH_OF_YEAR) - 1] + " "
-                + hijri.get(ChronoField.YEAR);
+        // hijri-utils.ts zero-pads the day (String(hd).padStart(2, '0'));
+        // keep the same format or the header flips "09" -> "9" at every
+        // native recompute.
+        String text = String.format(Locale.US, "%02d %s %d",
+                hijri.get(ChronoField.DAY_OF_MONTH),
+                HIJRI_MONTHS[hijri.get(ChronoField.MONTH_OF_YEAR) - 1],
+                hijri.get(ChronoField.YEAR));
         return display.optBoolean("bnDigits", false)
                 ? toBanglaDigits(text)
                 : text;
