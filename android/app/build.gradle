@@ -6,6 +6,13 @@ android {
     namespace = "org.muslimtechnician.muajjin"
     compileSdk = rootProject.ext.compileSdkVersion
 
+    // WidgetPrayerComputer uses java.time (HijrahDate) for the widget's
+    // hijri header. java.time ships with the platform only from API 26;
+    // core library desugaring backports it to minSdk 24 (Android 6/7).
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+    }
+
     // Strip the AGP "Dependency metadata" signing block: F-Droid's scanner
     // rejects unknown extra signing blocks in upstream binaries
     // (fdroiddata CI failure on the v2.7.4 fdroid APK).
@@ -116,6 +123,8 @@ dependencies {
     // Same algorithm family as the app's adhan TS port, so the widget can
     // recompute prayer times natively (midnight / timezone / clock changes).
     implementation "com.batoulapps.adhan:adhan:1.2.1"
+    // Backports java.time (widget hijri header) to minSdk 24.
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     testImplementation "junit:junit:$junitVersion"
     testImplementation "org.json:json:20240303"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
