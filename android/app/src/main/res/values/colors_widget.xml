@@ -2,11 +2,8 @@
 <resources>
     <!-- Brand Primary Teal (App Parity: hsl(162, 47%, 40%)) -->
     <color name="widget_primary">#369E7D</color>
-    <color name="widget_primary_alpha10">#1A369E7D</color>
-    <color name="widget_primary_alpha20">#33369E7D</color>
 
     <!-- Light Mode Surface & Backgrounds -->
-    <color name="widget_bg">#F8FAFC</color>
     <color name="widget_card_bg">#FFFFFF</color>
     <color name="widget_border">#E2E8F0</color>
 

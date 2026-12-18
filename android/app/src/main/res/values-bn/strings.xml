@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="widget_name">মুআজ্জিন সালাতের সময়</string>
+    <string name="widget_description">বর্তমান ও পরবর্তী সালাতের সময়, জামাআতের সময়, সাহরি ও ইফতার দেখায়।</string>
+</resources>
