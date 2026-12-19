@@ -12,4 +12,4 @@ include ':capawesome-capacitor-android-edge-to-edge-support'
 project(':capawesome-capacitor-android-edge-to-edge-support').projectDir = new File('../node_modules/@capawesome/capacitor-android-edge-to-edge-support/android')
 
 include ':muajjin-native-geolocation'
-project(':muajjin-native-geolocation').projectDir = new File('../native-geolocation-plugin/android')
+project(':muajjin-native-geolocation').projectDir = new File('../node_modules/@muajjin/native-geolocation/android')

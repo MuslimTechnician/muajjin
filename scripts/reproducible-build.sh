@@ -98,6 +98,20 @@ if [[ -n "$GIT_TAG" && -z "${SOURCE_DATE_EPOCH:-}" ]]; then
   SOURCE_DATE_EPOCH="$(git show -s --format=%ct "$TAG_COMMIT")"
 fi
 
+# If no explicit -t/-g/env epoch was given, prefer the epoch recorded in the
+# existing checksums file so repeat builds stay byte-identical without
+# having to pass -t every time. Precedence: -t > -g > env > recorded file.
+if [[ -z "${SOURCE_DATE_EPOCH:-}" && -z "${GIT_TAG:-}" ]]; then
+  PREV_CHECKSUMS="reproducible-checksums-${BUILD_MODE}.txt"
+  if [[ -f "$PREV_CHECKSUMS" ]]; then
+    RECORDED_EPOCH="$(sed -n 's/^SOURCE_DATE_EPOCH=//p' "$PREV_CHECKSUMS" | tail -n 1)"
+    if [[ "$RECORDED_EPOCH" =~ ^[0-9]+$ ]]; then
+      SOURCE_DATE_EPOCH="$RECORDED_EPOCH"
+      echo "Using SOURCE_DATE_EPOCH recorded in ${PREV_CHECKSUMS}: ${RECORDED_EPOCH}"
+    fi
+  fi
+fi
+
 # Check if timestamp is set (either from arg or env)
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-}
 if [[ -z "$SOURCE_DATE_EPOCH" ]]; then
@@ -107,6 +121,8 @@ if [[ -z "$SOURCE_DATE_EPOCH" ]]; then
   echo "  -t flag: $0 -t 1609459200" >&2
   echo "  -g flag: $0 -g v2.5.1" >&2
   echo "  env var: export SOURCE_DATE_EPOCH=1609459200" >&2
+  echo "  (or have a reproducible-checksums-<mode>.txt file with a" >&2
+  echo "   SOURCE_DATE_EPOCH= line next to the script's working dir)" >&2
   echo "" >&2
   echo "Get a timestamp:" >&2
   echo "  Fixed date: 1609459200 (Jan 1, 2021)" >&2
