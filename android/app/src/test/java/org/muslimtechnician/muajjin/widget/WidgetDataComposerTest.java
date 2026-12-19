@@ -28,6 +28,7 @@ public class WidgetDataComposerTest {
         l.put("next", "Next");
         l.put("between", "Between");
         l.put("waiting", "Waiting");
+        l.put("noFixedSalat", "No salat time is currently active.");
         return l;
     }
 
@@ -106,6 +107,7 @@ public class WidgetDataComposerTest {
     public void midDhuhrWithJamaah() throws JSONException {
         WidgetDataComposer.Composed c =
                 WidgetDataComposer.compose(v2Payload(true, true, "13:45", null), at(13, 0));
+        assertFalse(c.inGap);
         assertRow(c.current, "Dhuhr", "Current", "Jama'ah Time", "12:30 PM", "End", "1:45 PM");
         assertRow(c.next, "Asr", "Next", "Start", "3:20 PM", "Jama'ah", "3:45 PM");
     }
@@ -131,7 +133,28 @@ public class WidgetDataComposerTest {
     public void gapBetweenSalats() throws JSONException {
         WidgetDataComposer.Composed c =
                 WidgetDataComposer.compose(v2Payload(false, true, "13:45", null), at(10, 0));
-        assertRow(c.current, "Between", "Between", "Start", "12:15 PM", "Waiting", "");
+        assertTrue(c.inGap);
+        assertEquals("No salat time is currently active.", c.current.name);
+        assertRow(c.next, "Dhuhr", "Next", "Start", "12:15 PM", "End", "1:45 PM");
+    }
+
+    @Test
+    public void gapAfterAsrKeepsNextMaghrib() throws JSONException {
+        // fixture asr ends 16:30, maghrib starts 17:31
+        WidgetDataComposer.Composed c =
+                WidgetDataComposer.compose(v2Payload(false, true, "13:45", null), at(17, 0));
+        assertTrue(c.inGap);
+        assertEquals("No salat time is currently active.", c.current.name);
+        assertRow(c.next, "Maghrib", "Next", "Start", "5:31 PM", "End", "6:45 PM");
+    }
+
+    @Test
+    public void gapLabelFallsBackWhenPayloadOmitsKey() throws JSONException {
+        JSONObject payload = v2Payload(false, true, "13:45", null);
+        payload.getJSONObject("labels").remove("noFixedSalat");
+        WidgetDataComposer.Composed c = WidgetDataComposer.compose(payload, at(10, 0));
+        assertTrue(c.inGap);
+        assertEquals("No salat time is currently active.", c.current.name);
         assertRow(c.next, "Dhuhr", "Next", "Start", "12:15 PM", "End", "1:45 PM");
     }
 
@@ -155,7 +178,17 @@ public class WidgetDataComposerTest {
     public void postTomorrowFajrNextIsDhuhr() throws JSONException {
         WidgetDataComposer.Composed c =
                 WidgetDataComposer.compose(v2Payload(false, true, "13:45", null), at(5, 30));
+        assertFalse(c.inGap);
         assertRow(c.current, "Fajr", "Current", "Jama'ah Time", "5:30 AM", "End", "6:15 AM");
+        assertRow(c.next, "Dhuhr", "Next", "Start", "12:15 PM", "End", "1:45 PM");
+    }
+
+    @Test
+    public void gapAfterFajrBeforeDhuhr() throws JSONException {
+        // fixture fajr ends 06:15, dhuhr starts 12:15
+        WidgetDataComposer.Composed c =
+                WidgetDataComposer.compose(v2Payload(false, true, "13:45", null), at(6, 15));
+        assertTrue(c.inGap);
         assertRow(c.next, "Dhuhr", "Next", "Start", "12:15 PM", "End", "1:45 PM");
     }
 
@@ -186,5 +219,43 @@ public class WidgetDataComposerTest {
         assertFalse(WidgetDataComposer.isV2(null));
         assertNull(WidgetDataComposer.compose(null, at(13, 0)));
         assertNull(WidgetDataComposer.compose(new JSONObject(), at(13, 0)));
+    }
+
+    // --- suhoor/iftar header highlight ------------------------------------
+
+    /** v2 fixture + user adjustments: suhoor 05:10 (fajr 05:00 +10), iftar 17:46 (maghrib 17:31 +15). */
+    private JSONObject fastingPayload() throws JSONException {
+        JSONObject p = v2Payload(false, true, "13:45", null);
+        JSONObject display = new JSONObject();
+        display.put("suhoorAdjustment", 10);
+        display.put("iftarAdjustment", 15);
+        p.put("display", display);
+        return p;
+    }
+
+    @Test
+    public void fastingWindowIsInclusiveAtSuhoorExclusiveAtIftar() throws JSONException {
+        JSONObject p = fastingPayload();
+        // Before suhoor -> suhoor chip highlighted (next fasting event).
+        assertFalse(WidgetDataComposer.isFastingWindow(p, at(4, 59)));
+        // Suhoor minute inclusive -> fasting window open, iftar highlighted.
+        assertTrue(WidgetDataComposer.isFastingWindow(p, at(5, 10)));
+        assertTrue(WidgetDataComposer.isFastingWindow(p, at(12, 0)));
+        // Last minute of the window.
+        assertTrue(WidgetDataComposer.isFastingWindow(p, at(17, 45)));
+        // Iftar minute exclusive -> window over, suhoor highlighted again.
+        assertFalse(WidgetDataComposer.isFastingWindow(p, at(17, 46)));
+        // Evening after iftar.
+        assertFalse(WidgetDataComposer.isFastingWindow(p, at(21, 0)));
+    }
+
+    @Test
+    public void fastingHighlightDegradesSafely() throws JSONException {
+        // Legacy v1 payload (no raw salats): null -> caller keeps static defaults.
+        assertNull(WidgetDataComposer.isFastingWindow(new JSONObject(), at(12, 0)));
+        // v2 payload without display adjustments: adjustments default to 0.
+        JSONObject p = v2Payload(false, true, "13:45", null);
+        assertTrue(WidgetDataComposer.isFastingWindow(p, at(8, 0)));   // suhoor 05:00..iftar 17:31
+        assertFalse(WidgetDataComposer.isFastingWindow(p, at(18, 0)));
     }
 }

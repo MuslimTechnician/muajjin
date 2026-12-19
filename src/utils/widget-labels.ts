@@ -11,6 +11,7 @@ export interface WidgetLabels {
   next: string;
   between: string;
   waiting: string;
+  noFixedSalat: string;
 }
 
 /** Raw "HH:MM" 24h times as produced by the local prayer-times service. */
@@ -64,6 +65,7 @@ export function getWidgetLabels(t: (key: string) => string): WidgetLabels {
     next: t('widget.next'),
     between: t('widget.between'),
     waiting: t('widget.waiting'),
+    noFixedSalat: t('widget.noFixedSalat'),
   };
 }
 

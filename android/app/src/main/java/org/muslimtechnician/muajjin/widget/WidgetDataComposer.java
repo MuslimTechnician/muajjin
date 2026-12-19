@@ -35,10 +35,13 @@ public final class WidgetDataComposer {
     public static final class Composed {
         public final ComposedRow current;
         public final ComposedRow next;
+        /** True when the clock sits between salat periods (no current salat). */
+        public final boolean inGap;
 
-        Composed(ComposedRow current, ComposedRow next) {
+        Composed(ComposedRow current, ComposedRow next, boolean inGap) {
             this.current = current;
             this.next = next;
+            this.inGap = inGap;
         }
     }
 
@@ -51,8 +54,9 @@ public final class WidgetDataComposer {
 
     /**
      * Selects the current/next rows for the given wall clock. Isha wraps
-     * midnight and ends at tomorrowFajr.start; gaps render as the between
-     * row. Missing fields degrade to "--:--" / ""; never throws.
+     * midnight and ends at tomorrowFajr.start; gaps set inGap and put the
+     * no-fixed-salat message on the current row. Missing fields degrade to
+     * "--:--" / ""; never throws.
      */
     public static Composed compose(JSONObject payload, long nowMillis) {
         try {
@@ -105,19 +109,59 @@ public final class WidgetDataComposer {
                 currentRow = activeCurrentRow(src[cur], labels);
                 nextIdx = cur < n - 1 ? cur + 1 : successorPastTomorrowFajr(start, nowMin);
             } else {
-                // In a gap: current card becomes the between row for the upcoming salat.
+                // In a gap: no current salat. The widget shows a centered
+                // message; next still carries the upcoming salat.
                 nextIdx = firstStartAfter(start, wraps, nowMin);
                 if (nextIdx < 0) nextIdx = 1;
                 currentRow = new ComposedRow(
-                        labelText(labels, "between"),
-                        labelText(labels, "between"),
-                        labelText(labels, "startsAt"),
-                        displayOf(src[nextIdx], "startDisplay", "start", "--:--"),
-                        labelText(labels, "waiting"),
+                        labelOr(labels, "noFixedSalat", "No salat time is currently active."),
+                        "",
+                        "",
+                        "",
+                        "",
                         "");
-                return new Composed(currentRow, nextRow(src[nextIdx], labels));
+                return new Composed(currentRow, nextRow(src[nextIdx], labels), true);
             }
-            return new Composed(currentRow, nextRow(src[nextIdx], labels));
+            return new Composed(currentRow, nextRow(src[nextIdx], labels), false);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Suhoor/iftar header highlight state: true while the fasting window is
+     * open (suhoor <= now < iftar) so the iftar chip is highlighted; false
+     * any other time (before suhoor, after iftar) so the suhoor chip is
+     * highlighted instead — always emphasizing whichever fasting event comes
+     * next. Minutes derive from the raw Fajr/Maghrib starts plus the user's
+     * adjustments, mirroring WidgetPrayerComputer's suhoor/iftar math.
+     * Null when the payload carries no raw salats (legacy v1): the caller
+     * keeps the layout's static defaults.
+     */
+    public static Boolean isFastingWindow(JSONObject payload, long nowMillis) {
+        try {
+            JSONArray salats = payload == null ? null : payload.optJSONArray("salats");
+            if (salats == null || salats.length() < 5) return null;
+            int fajrMin = -1;
+            int maghribMin = -1;
+            for (int i = 0; i < salats.length() && (fajrMin < 0 || maghribMin < 0); i++) {
+                JSONObject s = salats.optJSONObject(i);
+                if (s == null) continue;
+                String id = s.optString("id", "");
+                if ("fajr".equals(id) && fajrMin < 0) {
+                    fajrMin = WidgetTimes.parseMinutes(s.optString("start", ""));
+                } else if ("maghrib".equals(id) && maghribMin < 0) {
+                    maghribMin = WidgetTimes.parseMinutes(s.optString("start", ""));
+                }
+            }
+            if (fajrMin < 0 || maghribMin < 0) return null;
+            JSONObject display = payload.optJSONObject("display");
+            int suhoorAdj = display != null ? display.optInt("suhoorAdjustment", 0) : 0;
+            int iftarAdj = display != null ? display.optInt("iftarAdjustment", 0) : 0;
+            int suhoorMin = fajrMin + suhoorAdj;
+            int iftarMin = maghribMin + iftarAdj;
+            int nowMin = minutesOf(nowMillis);
+            return nowMin >= suhoorMin && nowMin < iftarMin;
         } catch (Exception e) {
             return null;
         }
@@ -191,6 +235,12 @@ public final class WidgetDataComposer {
     private static String labelText(JSONObject labels, String key) {
         String v = labels.optString(key, "");
         return v.isEmpty() ? key : v;
+    }
+
+    /** Prefer the payload label; fall back when older payloads omit the key. */
+    private static String labelOr(JSONObject labels, String key, String fallback) {
+        String v = labels.optString(key, "");
+        return v.isEmpty() ? fallback : v;
     }
 
     private static int minutesOf(long nowMillis) {

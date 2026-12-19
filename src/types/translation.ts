@@ -118,6 +118,7 @@ export interface TranslationStrings {
     next: string;
     between: string;
     waiting: string;
+    noFixedSalat: string;
     exactAlarmTitle: string;
     exactAlarmDesc: string;
     exactAlarmAllow: string;

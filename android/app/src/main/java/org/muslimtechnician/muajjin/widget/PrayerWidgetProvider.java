@@ -7,7 +7,13 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.util.Log;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
@@ -114,16 +120,14 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
                 views.setTextViewText(R.id.tv_widget_hijri, hijriDate.isEmpty() ? "" : "• " + hijriDate);
                 views.setTextViewText(R.id.tv_widget_suhoor, suhoor);
                 views.setTextViewText(R.id.tv_widget_iftar, iftar);
+                applyFastingHighlight(context, views, data, suhoor, iftar);
 
                 if (WidgetDataComposer.isV2(data)) {
                     // Derive the two rows from raw salat data + the current clock
                     WidgetDataComposer.Composed composed =
                             WidgetDataComposer.compose(data, System.currentTimeMillis());
                     if (composed != null) {
-                        setRow(views, R.id.tv_current_name, R.id.tv_current_status,
-                                R.id.tv_current_hero_label, R.id.tv_current_hero_time,
-                                R.id.tv_current_sub_label, R.id.tv_current_sub_time,
-                                composed.current);
+                        applyCurrentSlot(views, composed);
                         setRow(views, R.id.tv_next_name, R.id.tv_next_status,
                                 R.id.tv_next_hero_label, R.id.tv_next_hero_time,
                                 R.id.tv_next_sub_label, R.id.tv_next_sub_time,
@@ -145,8 +149,61 @@ public class PrayerWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /**
+     * Highlights the next fasting event in the header: while the fasting
+     * window is open (suhoor <= now < iftar) iftar is bold/teal and suhoor
+     * muted; any other time the emphasis swaps to suhoor. Legacy payloads
+     * without raw salats keep the layout's static defaults.
+     */
+    private static void applyFastingHighlight(Context context, RemoteViews views,
+            JSONObject data, String suhoor, String iftar) {
+        Boolean fasting = WidgetDataComposer.isFastingWindow(data, System.currentTimeMillis());
+        if (fasting == null) return;
+        int primary = context.getColor(R.color.widget_primary);
+        int secondary = context.getColor(R.color.widget_text_secondary);
+        views.setTextViewText(R.id.tv_widget_suhoor,
+                styled(context, suhoor, !fasting, primary, secondary));
+        views.setTextViewText(R.id.tv_widget_iftar,
+                styled(context, iftar, fasting, primary, secondary));
+    }
+
+    /** Whole-string span style: bold + primary when highlighted, plain secondary otherwise. */
+    private static CharSequence styled(Context context, String text, boolean highlight,
+            int primaryColor, int secondaryColor) {
+        SpannableStringBuilder sb = new SpannableStringBuilder(text == null ? "" : text);
+        if (sb.length() == 0) return sb;
+        sb.setSpan(new StyleSpan(highlight ? Typeface.BOLD : Typeface.NORMAL),
+                0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new ForegroundColorSpan(highlight ? primaryColor : secondaryColor),
+                0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
+    }
+
+    /**
+     * Current slot: the salat row while a period is active, or a centered
+     * "no fixed salat" line in a gap. Visibility is always set both ways
+     * because RemoteViews apply as diffs over the previous render.
+     */
+    private static void applyCurrentSlot(RemoteViews views, WidgetDataComposer.Composed composed) {
+        if (composed.inGap) {
+            views.setViewVisibility(R.id.row_current, View.GONE);
+            views.setViewVisibility(R.id.tv_current_gap, View.VISIBLE);
+            views.setTextViewText(R.id.tv_current_gap, composed.current.name);
+        } else {
+            views.setViewVisibility(R.id.tv_current_gap, View.GONE);
+            views.setViewVisibility(R.id.row_current, View.VISIBLE);
+            setRow(views, R.id.tv_current_name, R.id.tv_current_status,
+                    R.id.tv_current_hero_label, R.id.tv_current_hero_time,
+                    R.id.tv_current_sub_label, R.id.tv_current_sub_time,
+                    composed.current);
+        }
+    }
+
     /** Clears the two salat rows (placeholder / payload-without-rows state). */
     private static void resetRows(RemoteViews views) {
+        views.setViewVisibility(R.id.tv_current_gap, View.GONE);
+        views.setViewVisibility(R.id.row_current, View.VISIBLE);
+        views.setTextViewText(R.id.tv_current_gap, "");
         views.setTextViewText(R.id.tv_current_name, "");
         views.setTextViewText(R.id.tv_current_status, "");
         views.setTextViewText(R.id.tv_current_hero_label, "");
