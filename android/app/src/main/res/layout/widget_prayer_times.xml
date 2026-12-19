@@ -6,11 +6,12 @@
     android:orientation="vertical"
     android:paddingStart="10dp"
     android:paddingEnd="10dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp"
+    android:paddingTop="5dp"
+    android:paddingBottom="5dp"
     android:background="@drawable/widget_bg">
 
-    <!-- Header: City • Hijri (left) | Suhoor · Iftar (right) -->
+    <!-- Header: City • Hijri (left) | Suhoor · Iftar (right, whichever fasting
+         event is next is highlighted bold/teal at render time) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -62,15 +63,39 @@
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="5dp"
+        android:layout_marginTop="4dp"
         android:background="@color/widget_border" />
 
-    <!-- Current salat row: teal accent + name · badge | Jama'ah · End -->
-    <LinearLayout
+    <!-- Flexible spacer: splits leftover height evenly between the three
+         gaps (above row 1, between rows, below row 2) so slack is never
+         clustered. Empty ImageView: bare View is not RemoteViews-inflatable. -->
+    <ImageView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="3dp"
+        android:importantForAccessibility="no" />
+
+    <!-- Gap state: no current salat. Hidden while a salat is active. -->
+    <TextView
+        android:id="@+id/tv_current_gap"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="50dp"
+        android:layout_marginBottom="4dp"
+        android:gravity="center"
+        android:text="No salat time is currently active."
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:textColor="@color/widget_text_secondary"
+        android:visibility="gone" />
+
+    <!-- Current salat row: teal accent + name · badge | Jama'ah · End -->
+    <LinearLayout
+        android:id="@+id/row_current"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="50dp"
+        android:layout_marginBottom="4dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -117,7 +142,7 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="10dp"
             android:text="--:--"
-            android:textSize="14sp"
+            android:textSize="15sp"
             android:textStyle="bold"
             android:textColor="@color/widget_text_primary"
             android:singleLine="true" />
@@ -136,18 +161,24 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="--:--"
-            android:textSize="14sp"
+            android:textSize="15sp"
             android:textStyle="bold"
             android:textColor="@color/widget_text_primary"
             android:singleLine="true" />
     </LinearLayout>
 
-    <!-- Next salat row: name · badge | Start · Jama'ah -->
-    <LinearLayout
+    <!-- Flexible spacer (see above). -->
+    <ImageView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginBottom="1dp"
+        android:importantForAccessibility="no" />
+
+    <!-- Next salat row: name · badge | Start · Jama'ah -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="50dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -194,7 +225,7 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="10dp"
             android:text="--:--"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:textStyle="bold"
             android:textColor="@color/widget_text_primary"
             android:singleLine="true" />
@@ -213,9 +244,16 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="--:--"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:textStyle="bold"
             android:textColor="@color/widget_text_secondary"
             android:singleLine="true" />
     </LinearLayout>
+
+    <!-- Flexible spacer (see above). -->
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:importantForAccessibility="no" />
 </LinearLayout>

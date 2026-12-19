@@ -340,6 +340,7 @@
       "next": "Next",
       "between": "Between",
       "waiting": "Waiting",
+      "noFixedSalat": "No salat time is currently active.",
       "exactAlarmTitle": "Exact prayer updates",
       "exactAlarmDesc": "Allow exact alarms so the widget switches right on every prayer time.",
       "exactAlarmAllow": "Allow"

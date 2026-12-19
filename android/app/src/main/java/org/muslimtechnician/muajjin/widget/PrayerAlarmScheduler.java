@@ -5,11 +5,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.Build;
 import android.util.Log;
-
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.util.Calendar;
 
@@ -22,27 +18,18 @@ public class PrayerAlarmScheduler {
     public static void scheduleNextPrayerUpdate(Context context) {
         try {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            String rawJson = prefs.getString(KEY_DATA, null);
+            boolean hasData = prefs.getString(KEY_DATA, null) != null;
 
-            long nextTriggerMillis = 0;
-            long now = System.currentTimeMillis();
-
-            if (rawJson != null) {
-                JSONObject data = new JSONObject(rawJson);
-                if (data.has("transitionTimestamps")) {
-                    JSONArray timestamps = data.getJSONArray("transitionTimestamps");
-                    for (int i = 0; i < timestamps.length(); i++) {
-                        long ts = timestamps.getLong(i);
-                        if (ts > now + 1000) { // at least 1s in the future
-                            nextTriggerMillis = ts;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            // Fallback: If no prayer transition found, schedule at midnight + 1 minute for daily rollover
-            if (nextTriggerMillis == 0) {
+            long nextTriggerMillis;
+            if (hasData) {
+                // Per-minute tick: every re-render recomputes the current/next
+                // salat rows and the suhoor/iftar header highlight against the
+                // live clock. Inexact + allow-idle: Doze may batch or defer a
+                // tick (each fire reschedules, so it catches up afterwards).
+                nextTriggerMillis = System.currentTimeMillis() + 60_000L;
+            } else {
+                // No payload yet: nothing to tick for. Wake once after the
+                // daily rollover; a later sync starts the minute chain.
                 Calendar midnight = Calendar.getInstance();
                 midnight.set(Calendar.HOUR_OF_DAY, 0);
                 midnight.set(Calendar.MINUTE, 1);
@@ -61,15 +48,7 @@ public class PrayerAlarmScheduler {
             PendingIntent pendingIntent = PendingIntent.getBroadcast(context, 1001, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTriggerMillis, pendingIntent);
-                } else {
-                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTriggerMillis, pendingIntent);
-                }
-            } else {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTriggerMillis, pendingIntent);
-            }
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTriggerMillis, pendingIntent);
 
             Log.d(TAG, "Next prayer widget update scheduled for: " + nextTriggerMillis);
         } catch (Exception e) {
