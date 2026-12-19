@@ -68,7 +68,7 @@ jobs:
 
       - name: Setup Node.js 24 (matches Debian forky on the F-Droid buildserver)
         if: steps.tag.outputs.EXISTS == 'false'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -101,7 +101,7 @@ jobs:
 
       - name: Setup Android SDK
         if: steps.tag.outputs.EXISTS == 'false'
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools platforms;android-36 build-tools;36.0.0
 
