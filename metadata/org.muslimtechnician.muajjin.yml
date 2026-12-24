@@ -1,9 +1,11 @@
 AntiFeatures:
   NonFreeNet:
-    en-US: Location fallback uses ip-api.com/ipwhois.app, whose server code is not
+    en-US:
+      Location fallback uses ip-api.com/ipwhois.app, whose server code is not
       published.
   TetheredNet:
-    en-US: Location fallback and reverse geocoding rely on fixed services (ip-api.com,
+    en-US:
+      Location fallback and reverse geocoding rely on fixed services (ip-api.com,
       ipwhois.app, Nominatim).
 Categories:
   - Religion
@@ -18,13 +20,12 @@ AutoName: Muajjin
 
 RepoType: git
 Repo: https://github.com/MuslimTechnician/muajjin
-Binaries:
-  https://github.com/MuslimTechnician/muajjin/releases/download/v%v/muajjin-v%v-fdroid.apk
+Binaries: https://github.com/MuslimTechnician/muajjin/releases/download/v%v/muajjin-v%v-fdroid.apk
 
 Builds:
-  - versionName: 2.7.4
-    versionCode: 274
-    commit: 32f9a0b79ca4204ee138ef19b9da2f0981e931d1
+  - versionName: 2.7.5
+    versionCode: 275
+    commit: fabdaa6c5ef810a433aff711d2ac1bcca85f8c99
     subdir: android
     sudo:
       - echo "deb https://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
@@ -51,5 +52,5 @@ MaintainerNotes: |-
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 2.7.4
-CurrentVersionCode: 274
+CurrentVersion: 2.7.5
+CurrentVersionCode: 275
