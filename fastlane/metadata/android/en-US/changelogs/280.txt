@@ -1,0 +1,5 @@
+• Widget fixes: Tehran Maghrib, Hijri date padding and Maghrib flip, Bangla digits after language switch, End times now match the app exactly.
+• Widget now updates its Hijri header at midnight too, and shows a real preview in the picker (label/description in Bangla).
+• Fixed a crash loop on Android 6/7 (java.time desugaring).
+
+Known limitations: the Singapore calculation method in the widget may differ from the app by up to 1 minute for some prayer times.
