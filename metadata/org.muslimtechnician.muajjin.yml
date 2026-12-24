@@ -23,9 +23,9 @@ Repo: https://github.com/MuslimTechnician/muajjin
 Binaries: https://github.com/MuslimTechnician/muajjin/releases/download/v%v/muajjin-v%v-fdroid.apk
 
 Builds:
-  - versionName: 2.7.5
-    versionCode: 275
-    commit: fabdaa6c5ef810a433aff711d2ac1bcca85f8c99
+  - versionName: 2.8.0
+    versionCode: 280
+    commit: 183ffeb21fc6df6d8bb0015632050be403c01e5b
     subdir: android
     sudo:
       - echo "deb https://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
@@ -52,5 +52,5 @@ MaintainerNotes: |-
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 2.7.5
-CurrentVersionCode: 275
+CurrentVersion: 2.8.0
+CurrentVersionCode: 280
