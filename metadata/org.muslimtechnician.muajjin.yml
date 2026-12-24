@@ -25,7 +25,7 @@ Binaries: https://github.com/MuslimTechnician/muajjin/releases/download/v%v/muaj
 Builds:
   - versionName: 2.8.0
     versionCode: 280
-    commit: 183ffeb21fc6df6d8bb0015632050be403c01e5b
+    commit: 8dba8219eb3435b6ce5449265208f39c548ddf79
     subdir: android
     sudo:
       - echo "deb https://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
